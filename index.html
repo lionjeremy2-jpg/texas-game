@@ -1,0 +1,3141 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Texas Hold'em Trainer — Simulasi Edukasi Strategi Kartu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * {
+      font-family: 'Inter', sans-serif;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #041710;
+      color: #ecfdf5;
+      overflow-x: hidden;
+    }
+
+    .poker-felt {
+      background:
+        radial-gradient(ellipse at center, rgba(20, 122, 82, 0.62) 0%, rgba(8, 56, 37, 0.92) 64%, rgba(4, 26, 18, 0.98) 100%);
+      box-shadow:
+        inset 0 0 65px rgba(0, 0, 0, 0.68),
+        0 20px 45px rgba(0, 0, 0, 0.55);
+    }
+
+    .poker-rail {
+      border-radius: 1.9rem;
+      padding: 3px;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.55), rgba(16, 185, 129, 0.25), rgba(245, 158, 11, 0.55));
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    @keyframes dealSlideIn {
+      0% {
+        opacity: 0;
+        transform: translateY(-18px) scale(0.88);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .card-deal-anim {
+      animation: dealSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes cardFlipReveal {
+      0% {
+        opacity: 0.45;
+        transform: rotateY(85deg) scale(0.95);
+      }
+      100% {
+        opacity: 1;
+        transform: rotateY(0deg) scale(1);
+      }
+    }
+
+    .card-flip-anim {
+      animation: cardFlipReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes winnerGlow {
+      0%, 100% {
+        box-shadow: 0 0 14px rgba(250, 204, 21, 0.85), 0 0 26px rgba(245, 158, 11, 0.45);
+        transform: translateY(-4px) scale(1.04);
+      }
+      50% {
+        box-shadow: 0 0 22px rgba(254, 240, 138, 1), 0 0 36px rgba(234, 179, 8, 0.7);
+        transform: translateY(-7px) scale(1.06);
+      }
+    }
+
+    .winning-card-glow {
+      animation: winnerGlow 1.35s ease-in-out infinite;
+      border-color: #facc15 !important;
+    }
+
+    @keyframes turnPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.35);
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(250, 204, 21, 0);
+      }
+    }
+
+    .turn-glow {
+      animation: turnPulse 1.7s infinite;
+    }
+
+    @keyframes coinFlyPot {
+      0% {
+        opacity: 1;
+        transform: translateY(28px) scale(0.8);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-20px) scale(1.05);
+      }
+    }
+
+    @keyframes coinFlyWin {
+      0% {
+        opacity: 1;
+        transform: translateY(-10px) scale(0.85);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(32px) scale(1.1);
+      }
+    }
+
+    .coin-fly-pot {
+      animation: coinFlyPot 0.72s ease-out forwards;
+    }
+
+    .coin-fly-win {
+      animation: coinFlyWin 0.85s ease-out forwards;
+    }
+
+    .btn-tactile {
+      transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease;
+      position: relative;
+      z-index: 10;
+      touch-action: manipulation;
+    }
+
+    .btn-tactile:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn-tactile:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    @keyframes winBarShimmer {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .win-rate-bar-fill {
+      background: linear-gradient(90deg, #f43f5e 0%, #f59e0b 45%, #10b981 78%, #22d3ee 100%);
+      background-size: 200% 200%;
+      animation: winBarShimmer 3s ease infinite;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-back-pattern {
+      background-color: #0f3d2e;
+      background-image:
+        radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.24) 0%, transparent 65%),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.06) 0px, rgba(255, 255, 255, 0.06) 2px, transparent 2px, transparent 7px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-gradient-to-b from-[#052318] via-[#062a1d] to-[#03140e] text-emerald-50">
+
+  <!-- Konfigurasi API JSONBin Tertanam -->
+  <script>
+    const EMBEDDED_MASTER_KEY = "$2a$10$qETNVkzeaywtWOqfGmC5Ju/ifEvFCUN2NV.bUKPwI5YlPeSBjM.IS";
+    const DEFAULT_JSONBIN_URL = "https://api.jsonbin.io/v3/b/6b1822dd9ae09061bba05d22";
+  </script>
+
+  <!-- Toast Notifikasi -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Pop-Up Daftar 10 Kombinasi Kartu -->
+  <div id="comboModalOverlay" onclick="handleComboBackdropClick(event)" style="display: none;" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center overflow-y-auto">
+    <div class="w-full max-w-3xl max-h-[88vh] bg-[#06251a] border-2 border-amber-400/60 rounded-3xl shadow-2xl flex flex-col overflow-hidden card-deal-anim">
+      <div class="px-5 py-4 bg-emerald-950/95 border-b border-emerald-800 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30">
+            Referensi Cepat
+          </span>
+          <h3 class="text-lg sm:text-xl font-black text-white mt-1">Daftar 10 Kombinasi Kartu Texas Hold'em</h3>
+        </div>
+        <button type="button" onclick="closeComboModal()" class="w-9 h-9 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 font-black flex items-center justify-center btn-tactile" aria-label="Tutup Pop-up">
+          ✕
+        </button>
+      </div>
+      <div id="comboModalList" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-[#041d14]/90 backdrop-blur-md border-b border-emerald-800/70">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+      <button type="button" onclick="navigateTo('home')" class="flex items-center gap-2.5 text-left group btn-tactile">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-emerald-950 font-black flex items-center justify-center shadow-md text-base sm:text-lg">
+          ♠
+        </div>
+        <div>
+          <div class="text-sm sm:text-base font-extrabold tracking-tight text-white group-hover:text-amber-300 transition-colors">
+            Texas Hold'em Trainer
+          </div>
+          <div class="text-[10px] sm:text-xs text-emerald-300/80 font-medium">
+            Simulasi Edukasi Probabilitas &amp; Strategi
+          </div>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <div class="bg-emerald-950/90 border border-amber-400/40 rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-inner">
+          <span class="text-amber-400 text-sm">🪙</span>
+          <span id="headerPointsDisplay" class="text-xs sm:text-sm font-extrabold text-amber-300">1.000</span>
+          <span class="hidden md:inline text-[11px] text-emerald-200/80 font-semibold">Poin</span>
+        </div>
+
+        <button type="button" onclick="openComboModal()" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/50 btn-tactile">
+          🃏 Kombo Kartu
+        </button>
+
+        <button type="button" onclick="navigateTo('learn')" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-900/80 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 btn-tactile">
+          Learn
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Kontainer Utama Halaman -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">
+
+    <!-- 1. MENU UTAMA -->
+    <section id="view-home" class="space-y-6">
+      <div class="bg-gradient-to-r from-emerald-950/90 via-emerald-900/70 to-emerald-950/90 border border-emerald-700/60 rounded-3xl p-5 sm:p-8 shadow-xl">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div class="space-y-2 max-w-2xl">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                Edisi Ramah Pemula • Poin Virtual Saja
+              </span>
+              <button type="button" onclick="openComboModal()" class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-800/90 hover:bg-emerald-700 text-amber-200 border border-amber-400/40 btn-tactile">
+                🃏 Lihat Pop-up 10 Kombo Kartu
+              </button>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black text-white leading-tight">
+              Latih Strategi &amp; Probabilitas <span class="text-amber-300">Texas Hold'em</span>
+            </h1>
+            <p class="text-xs sm:text-base text-emerald-200/85 leading-relaxed">
+              Pelajari kombinasi kartu, hitung persentase peluang menang (% Win Rate), baca taruhan lawan, dan berlatih bersama teman menggunakan poin virtual (mulai 1.000 poin) tanpa uang asli.
+            </p>
+          </div>
+          <div class="bg-black/30 border border-emerald-700/50 rounded-2xl p-4 min-w-[210px] text-center md:text-right">
+            <div class="text-xs text-emerald-300/80 font-medium">Poin Virtual Anda</div>
+            <div id="homePointsBig" class="text-2xl sm:text-3xl font-black text-amber-300 mt-0.5">1.000 Poin</div>
+            <button type="button" onclick="resetVirtualPoints()" class="mt-2 text-[11px] font-bold text-emerald-300 hover:text-amber-300 underline">
+              Reset ke 1.000 Poin
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+        <!-- 1. Main VS Bot -->
+        <div class="group text-left bg-emerald-950/90 hover:bg-emerald-900/75 border border-emerald-700/60 hover:border-amber-400/70 rounded-3xl p-5 sm:p-6 shadow-lg transition-all flex flex-col justify-between">
+          <div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-400 text-emerald-950 flex items-center justify-center text-2xl font-black mb-4 shadow">
+              🤖
+            </div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <h2 class="text-lg sm:text-xl font-extrabold text-white">1. Main VS Bot (Instan)</h2>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">1v1 Pelatih</span>
+            </div>
+            <p class="text-xs sm:text-sm text-emerald-200/80 leading-relaxed mb-3.5">
+              Langsung mulai ronde 1v1 melawan Bot Pelatih (1.000 poin) lengkap dengan % Win Rate, Coach Tip real-time, Fold, Check/Call, Raise, dan Ronde Baru.
+            </p>
+
+            <div class="bg-black/30 border border-emerald-800/80 rounded-2xl p-3">
+              <div class="text-[11px] font-bold text-emerald-300 mb-2">Pilih Level Bot:</div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" id="botLvlEasy" onclick="selectBotDifficulty('easy')" class="py-1.5 px-2 rounded-xl text-xs font-bold bg-emerald-900/90 text-emerald-200 border border-emerald-700/60 btn-tactile">
+                  Mudah
+                </button>
+                <button type="button" id="botLvlNormal" onclick="selectBotDifficulty('normal')" class="py-1.5 px-2 rounded-xl text-xs font-extrabold bg-amber-400 text-emerald-950 border border-amber-300 btn-tactile">
+                  Normal
+                </button>
+                <button type="button" id="botLvlHard" onclick="selectBotDifficulty('hard')" class="py-1.5 px-2 rounded-xl text-xs font-bold bg-emerald-900/90 text-emerald-200 border border-emerald-700/60 btn-tactile">
+                  Sulit
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" onclick="startBotGame()" class="mt-4 pt-3.5 border-t border-emerald-800/80 flex items-center justify-between text-xs sm:text-sm font-extrabold text-amber-300 hover:text-amber-200 w-full btn-tactile">
+            <span>Mulai Ronde Instan</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </button>
+        </div>
+
+        <!-- 2. Multiplayer (Mabar) -->
+        <button type="button" onclick="navigateTo('mabar')" class="group text-left bg-emerald-950/90 hover:bg-emerald-900/75 border border-emerald-700/60 hover:border-amber-400/70 rounded-3xl p-5 sm:p-6 shadow-lg transition-all flex flex-col justify-between btn-tactile">
+          <div>
+            <div class="w-12 h-12 rounded-2xl bg-emerald-400 text-emerald-950 flex items-center justify-center text-2xl font-black mb-4 shadow">
+              👥
+            </div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <h2 class="text-lg sm:text-xl font-extrabold text-white">2. Multiplayer (Mabar)</h2>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300">2–4 Pemain</span>
+            </div>
+            <p class="text-xs sm:text-sm text-emerald-200/80 leading-relaxed">
+              Main bareng teman lewat <strong>Mabar 1 HP (Pass &amp; Play)</strong> dengan layar privasi giliran atau <strong>Mabar Online (Banyak HP)</strong> tersinkronisasi via JSONBin.
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-emerald-800/80 flex items-center justify-between text-xs sm:text-sm font-extrabold text-emerald-300 group-hover:text-amber-300">
+            <span>Buka Menu Mabar</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+
+        <!-- 3. Learn (Akademi) -->
+        <button type="button" onclick="navigateTo('learn')" class="group text-left bg-emerald-950/90 hover:bg-emerald-900/75 border border-emerald-700/60 hover:border-amber-400/70 rounded-3xl p-5 sm:p-6 shadow-lg transition-all flex flex-col justify-between btn-tactile">
+          <div>
+            <div class="w-12 h-12 rounded-2xl bg-cyan-400 text-emerald-950 flex items-center justify-center text-2xl font-black mb-4 shadow">
+              🎓
+            </div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <h2 class="text-lg sm:text-xl font-extrabold text-white">3. Learn (Akademi)</h2>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-400/20 text-cyan-300">Edukasi &amp; Kuis</span>
+            </div>
+            <p class="text-xs sm:text-sm text-emerald-200/80 leading-relaxed">
+              Pelajari 5 Tahapan Ronde, 10 Kombinasi Kartu, Simulasi Main Bot Otomatis, dan Kuis Skenario Keputusan interaktif.
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-emerald-800/80 flex items-center justify-between text-xs sm:text-sm font-extrabold text-cyan-300 group-hover:text-amber-300">
+            <span>Masuk Akademi</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. HALAMAN MULTIPLAYER (MABAR 1 HP & MABAR ONLINE) -->
+    <section id="view-mabar" style="display: none;" class="space-y-5">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-white">Multiplayer (Mabar)</h2>
+          <p class="text-xs sm:text-sm text-emerald-300/80">Pilih mode Mabar 1 HP (Pass &amp; Play) atau Mabar Online (Banyak HP).</p>
+        </div>
+        <button type="button" onclick="navigateTo('home')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-900/80 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 btn-tactile">
+          ← Menu Utama
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 bg-emerald-950/90 p-1.5 rounded-2xl border border-emerald-800">
+        <button type="button" id="tabMabarLocal" onclick="switchMabarTab('local')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-emerald-950 shadow btn-tactile">
+          📱 Mabar 1 HP (Pass &amp; Play)
+        </button>
+        <button type="button" id="tabMabarOnline" onclick="switchMabarTab('online')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/60 btn-tactile">
+          🌐 Mabar Online (Banyak HP)
+        </button>
+      </div>
+
+      <div id="panelMabarLocal" class="bg-emerald-950/85 border border-emerald-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">Pengaturan Mabar 1 HP (Pass &amp; Play)</h3>
+          <p class="text-xs sm:text-sm text-emerald-200/80 mt-0.5">
+            Main bergantian dalam satu perangkat (2–4 pemain). Setiap perpindahan giliran akan menampilkan layar privasi agar kartu tidak terintip.
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2">Jumlah Pemain</label>
+          <div class="grid grid-cols-3 gap-2.5 max-w-md">
+            <button type="button" id="countBtn2" onclick="setLocalPlayerCount(2)" class="py-2.5 rounded-xl text-sm font-extrabold bg-amber-400 text-emerald-950 border border-amber-300 btn-tactile">2 Pemain</button>
+            <button type="button" id="countBtn3" onclick="setLocalPlayerCount(3)" class="py-2.5 rounded-xl text-sm font-bold bg-emerald-900 text-emerald-100 border border-emerald-700 btn-tactile">3 Pemain</button>
+            <button type="button" id="countBtn4" onclick="setLocalPlayerCount(4)" class="py-2.5 rounded-xl text-sm font-bold bg-emerald-900 text-emerald-100 border border-emerald-700 btn-tactile">4 Pemain</button>
+          </div>
+        </div>
+
+        <div id="localPlayerNamesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+        <button type="button" onclick="startLocalPassAndPlayGame()" class="w-full sm:w-auto px-6 py-3 rounded-2xl text-sm font-black bg-gradient-to-r from-amber-300 to-amber-400 text-emerald-950 shadow-lg hover:brightness-105 btn-tactile">
+          Mulai Mabar 1 HP →
+        </button>
+      </div>
+
+      <div id="panelMabarOnline" style="display: none;" class="bg-emerald-950/85 border border-emerald-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-900/45 border border-emerald-500/40 rounded-2xl p-3.5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+            <span class="text-xs sm:text-sm font-bold text-emerald-200">
+              Koneksi JSONBin Siap (API Key Tertanam)
+            </span>
+          </div>
+          <span id="onlineSyncBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/70 self-start sm:self-auto">
+            Siap Membuat / Bergabung Room
+          </span>
+        </div>
+
+        <details class="bg-black/25 border border-emerald-800/80 rounded-2xl p-3.5">
+          <summary class="cursor-pointer text-xs font-bold text-emerald-300 hover:text-amber-300 select-none">
+            ⚙️ Pengaturan Lanjutan (API Key &amp; Endpoint JSONBin)
+          </summary>
+          <div class="mt-3 space-y-2.5 text-xs">
+            <div>
+              <label class="block text-emerald-300/80 mb-1">JSONBin Bin URL</label>
+              <input type="text" id="advancedBinUrlInput" readonly class="w-full bg-emerald-950/90 border border-emerald-800 rounded-xl px-3 py-2 text-emerald-200 font-mono text-[11px]" />
+            </div>
+            <div style="display: none;">
+              <input type="password" id="advancedApiKeyInput" readonly />
+            </div>
+            <p class="text-[11px] text-emerald-300/75">
+              API Key sudah tertanam aman secara otomatis. Teman Anda cukup memasukkan <strong>Nama Pemain</strong> dan <strong>PIN Room</strong>.
+            </p>
+          </div>
+        </details>
+
+        <div id="onlineJoinCreateBox" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="space-y-3.5">
+            <div>
+              <label for="onlinePlayerNameInput" class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1.5">
+                Nama Pemain
+              </label>
+              <input type="text" id="onlinePlayerNameInput" maxlength="18" placeholder="Contoh: Raka" class="w-full bg-emerald-900/50 border border-emerald-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+            </div>
+
+            <div>
+              <label for="onlineRoomPinInput" class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1.5">
+                Sandi Angka Room (PIN 4–6 Digit)
+              </label>
+              <div class="flex items-center gap-2">
+                <input type="text" id="onlineRoomPinInput" inputmode="numeric" maxlength="6" placeholder="Contoh: 4829" class="flex-1 bg-emerald-900/50 border border-emerald-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold tracking-widest text-amber-300 outline-none" />
+                <button type="button" onclick="generateRandomPin()" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-emerald-800 hover:bg-emerald-700 text-emerald-100 border border-emerald-600 btn-tactile">
+                  Acak PIN
+                </button>
+                <button type="button" onclick="copyRoomPin()" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-emerald-800 hover:bg-emerald-700 text-emerald-100 border border-emerald-600 btn-tactile">
+                  Salin
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1.5">Mode Akses Room</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="accessLockedBtn" onclick="setOnlineAccessMode('locked')" class="py-2 px-3 rounded-xl text-xs font-extrabold bg-amber-400 text-emerald-950 border border-amber-300 btn-tactile">
+                  🔒 Terkunci Sandi Angka
+                </button>
+                <button type="button" id="accessPublicBtn" onclick="setOnlineAccessMode('public')" class="py-2 px-3 rounded-xl text-xs font-bold bg-emerald-900 text-emerald-200 border border-emerald-700 btn-tactile">
+                  🌍 Publik
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-black/25 border border-emerald-800/80 rounded-2xl p-4 flex flex-col justify-between gap-4">
+            <div class="space-y-2 text-xs sm:text-sm text-emerald-200/85">
+              <div class="font-extrabold text-white text-sm sm:text-base">Panduan Singkat Mabar Online</div>
+              <p>• <strong>Host (+ Buat Room Baru):</strong> Membuat room baru (maks. 4 pemain) &amp; mengocok 7 kartu identik saat ronde dimulai.</p>
+              <p>• <strong>Client (Gabung Room →):</strong> Masuk memakai Nama &amp; PIN yang sama, lalu bermain sinkron otomatis tiap 2 detik.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button type="button" id="btnCreateOnlineRoom" onclick="createOnlineRoom()" class="py-3 px-4 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-amber-300 to-amber-400 text-emerald-950 shadow hover:brightness-105 btn-tactile">
+                + Buat Room Baru
+              </button>
+              <button type="button" id="btnJoinOnlineRoom" onclick="joinOnlineRoom()" class="py-3 px-4 rounded-xl text-xs sm:text-sm font-black bg-emerald-500 hover:bg-emerald-400 text-emerald-950 shadow btn-tactile">
+                Gabung Room →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="onlineLobbyBox" style="display: none;" class="bg-black/30 border border-amber-400/40 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-800/80 pb-3">
+            <div>
+              <div class="text-xs text-emerald-300 font-semibold">Lobi Room Aktif</div>
+              <div class="text-lg sm:text-xl font-black text-white flex items-center gap-2 flex-wrap">
+                <span>PIN: <span id="lobbyPinDisplay" class="text-amber-300 font-mono">----</span></span>
+                <span id="lobbyAccessBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-800 text-emerald-200">Terkunci Sandi</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="pollOnlineRoom(true)" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-800 hover:bg-emerald-700 text-white border border-emerald-600 btn-tactile">
+                🔄 Sinkronkan Sekarang
+              </button>
+              <button type="button" onclick="leaveOnlineRoom()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-950/90 hover:bg-rose-900 text-rose-200 border border-rose-700/70 btn-tactile">
+                Keluar Room
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2">
+              Daftar Pemain (<span id="lobbyPlayerCount">0</span>/4)
+            </div>
+            <div id="lobbyPlayersList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <div class="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p id="lobbyHostHint" class="text-xs text-emerald-200/80">
+              Menunggu Host menekan tombol Mulai Ronde...
+            </p>
+            <button type="button" id="btnHostStartOnlineRound" onclick="hostStartOnlineRound()" style="display: none;" class="w-full sm:w-auto px-6 py-3 rounded-2xl text-sm font-black bg-gradient-to-r from-amber-300 to-amber-400 text-emerald-950 shadow-lg hover:brightness-105 btn-tactile">
+              Mulai Ronde →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. HALAMAN PERMAINAN MEJA KARTU -->
+    <section id="view-game" style="display: none;" class="space-y-4 sm:space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2.5 bg-emerald-950/85 border border-emerald-800/80 rounded-2xl px-3.5 sm:px-5 py-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="gameModeBadge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-amber-400 text-emerald-950">MODE</span>
+          <span id="gameStageBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-900 text-emerald-200 border border-emerald-700">PRE-FLOP</span>
+          <span id="gameRoundInfo" class="text-xs font-semibold text-emerald-300">Ronde #1</span>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" id="onlineSyncMiniBtn" onclick="pollOnlineRoom(true)" style="display: none;" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-800 hover:bg-emerald-700 text-emerald-100 border border-emerald-600 btn-tactile">
+            🔄 Sinkron
+          </button>
+          <button type="button" id="btnNewRound" onclick="handleNewRoundClick()" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-emerald-950 shadow btn-tactile">
+            Ronde Baru
+          </button>
+          <button type="button" onclick="exitGameToMenu()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-900 hover:bg-emerald-800 text-emerald-200 border border-emerald-700 btn-tactile">
+            Keluar
+          </button>
+        </div>
+      </div>
+
+      <div id="pokerTableArea" class="poker-rail">
+        <div class="poker-felt rounded-[1.75rem] p-4 sm:p-7 relative overflow-hidden">
+          <div class="pointer-events-none hidden sm:block absolute inset-5 rounded-[1.4rem] border border-amber-300/15"></div>
+
+          <div id="opponentsArea" class="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6"></div>
+
+          <!-- Kanvas 3D Interaktif Meja & Chip (Geser/Sentuh untuk Putar Kamera) -->
+          <div class="relative z-10 mb-3 rounded-2xl overflow-hidden border border-amber-400/30 bg-black/35">
+            <div class="flex items-center justify-between px-3 py-1.5 text-[10px] sm:text-xs text-amber-200/90 bg-black/45">
+              <span class="font-bold">✨ Meja 3D Interaktif (Geser/Sentuh untuk ubah sudut)</span>
+              <span id="three3dPotLabel" class="font-extrabold text-amber-300">Pot 3D: 0</span>
+            </div>
+            <canvas id="poker3dCanvas" class="w-full h-24 sm:h-28 block cursor-grab active:cursor-grabbing"></canvas>
+          </div>
+
+          <div class="relative z-10 my-3 sm:my-5 flex flex-col items-center justify-center min-h-[175px] sm:min-h-[205px]">
+            <div id="coinAnimationLayer" class="pointer-events-none absolute inset-0 flex items-center justify-center z-20"></div>
+
+            <div class="flex flex-wrap items-center justify-center gap-2 mb-3.5">
+              <div class="bg-black/55 backdrop-blur-sm border border-amber-400/50 rounded-full px-4 py-1.5 flex items-center gap-2 shadow-lg">
+                <span class="text-amber-400 text-sm">🪙</span>
+                <span class="text-[11px] uppercase tracking-wider text-emerald-200 font-bold">Total Pot:</span>
+                <span id="tablePotDisplay" class="text-sm sm:text-base font-extrabold text-amber-300">0 Poin</span>
+              </div>
+              <div class="bg-emerald-950/90 backdrop-blur-sm border border-cyan-400/50 rounded-2xl px-4 py-2 min-w-[195px] shadow-lg">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-[10px] uppercase tracking-wider text-cyan-200 font-extrabold">📈 Peluang Menang</span>
+                  <span id="tableWinRateValue" class="text-sm sm:text-base font-black text-cyan-300">--%</span>
+                </div>
+                <div class="w-full h-2.5 bg-black/50 rounded-full overflow-hidden border border-cyan-500/30">
+                  <div id="tableWinRateBar" class="h-full win-rate-bar-fill rounded-full" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="communityCardsRow" class="flex items-center justify-center gap-2 sm:gap-3 flex-wrap"></div>
+
+            <div id="communityStageHint" class="mt-2.5 text-[11px] sm:text-xs font-semibold text-emerald-200/85 bg-black/35 px-3.5 py-1 rounded-full border border-emerald-500/20">
+              Menunggu pembagian kartu...
+            </div>
+          </div>
+
+          <div id="roundBanner" style="display: none;" class="relative z-10 mb-4 bg-gradient-to-r from-amber-500/20 via-amber-400/25 to-amber-500/20 border border-amber-400/70 rounded-2xl px-4 py-3 text-center shadow-lg">
+            <div id="roundBannerTitle" class="text-base sm:text-lg font-extrabold text-amber-300"></div>
+            <div id="roundBannerDesc" class="text-xs sm:text-sm text-emerald-100 mt-0.5"></div>
+          </div>
+
+          <div id="activePlayerSeat" class="relative z-10 bg-emerald-950/90 backdrop-blur-md border border-emerald-700/80 rounded-2xl p-4 sm:p-5 transition-all">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="localSeatName" class="text-base sm:text-lg font-extrabold text-white">Anda</span>
+                  <span id="localSeatRoleBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300">Pemain</span>
+                  <span id="localTurnIndicator" style="display: none;" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 animate-pulse">
+                    GILIRAN ANDA
+                  </span>
+                </div>
+                <div class="flex items-center gap-4 text-xs sm:text-sm flex-wrap">
+                  <span class="text-amber-300 font-bold">🪙 <span id="localSeatPoints">1.000</span> Poin</span>
+                  <span class="text-emerald-300">Taruhan Ronde Ini: <strong id="localSeatBet" class="text-white">0</strong></span>
+                  <span class="text-cyan-300 font-bold">📈 Peluang Menang: <strong id="localSeatWinRate">--%</strong></span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-center md:justify-end gap-2.5 sm:gap-3" id="localHoleCardsRow"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="privacyScreenOverlay" style="display: none;" class="bg-emerald-950/95 border-2 border-amber-400/70 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-2xl">
+        <div class="w-14 h-14 rounded-2xl bg-amber-400/20 border border-amber-400/50 text-amber-300 flex items-center justify-center text-2xl mx-auto">
+          🙈
+        </div>
+        <h3 id="privacyScreenMessage" class="text-lg sm:text-xl font-extrabold text-white max-w-lg mx-auto">
+          Serahkan HP ke Pemain, lalu tekan tombol di bawah untuk melihat kartu
+        </h3>
+        <button type="button" onclick="revealPassAndPlayCards()" class="px-6 py-3 rounded-2xl text-sm font-black bg-gradient-to-r from-amber-300 to-amber-400 text-emerald-950 shadow-lg hover:brightness-105 btn-tactile">
+          Tampilkan Kartu Saya
+        </button>
+      </div>
+
+      <div class="bg-emerald-950/90 border border-emerald-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div id="turnStatusMessage" class="text-xs sm:text-sm font-bold text-amber-200">
+            Menyiapkan giliran...
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="raiseAmountInput" class="text-xs text-emerald-300 font-semibold">Nominal Raise:</label>
+            <input type="number" id="raiseAmountInput" min="20" step="20" value="40" class="w-24 bg-emerald-900 border border-emerald-700 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold text-amber-300 text-center outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <button type="button" id="btnFold" onclick="playerAction('fold')" class="py-3 sm:py-3.5 px-3 rounded-2xl text-xs sm:text-sm font-black bg-rose-600 hover:bg-rose-500 text-white shadow-md btn-tactile">
+            Fold
+          </button>
+          <button type="button" id="btnCheckCall" onclick="playerAction('check_call')" class="py-3 sm:py-3.5 px-3 rounded-2xl text-xs sm:text-sm font-black bg-emerald-500 hover:bg-emerald-400 text-emerald-950 shadow-md btn-tactile">
+            Check / Call
+          </button>
+          <button type="button" id="btnRaise" onclick="playerAction('raise')" class="py-3 sm:py-3.5 px-3 rounded-2xl text-xs sm:text-sm font-black bg-gradient-to-r from-amber-300 to-amber-400 hover:brightness-105 text-emerald-950 shadow-md btn-tactile">
+            Raise
+          </button>
+        </div>
+      </div>
+
+      <div id="coachTipBox" class="bg-gradient-to-r from-emerald-950 via-emerald-900/85 to-emerald-950 border border-amber-400/50 rounded-2xl p-4 sm:p-5 shadow-lg">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-xl shrink-0">
+            🧭
+          </div>
+          <div class="space-y-2 flex-1">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Coach Tip • Asisten Pemula</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="coachWinRateBadge" class="text-xs font-black px-3 py-0.5 rounded-full bg-gradient-to-r from-cyan-500/25 to-emerald-500/25 text-cyan-200 border border-cyan-400/50 shadow">Win Rate: --%</span>
+                <span id="coachHandBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-800 text-emerald-200">Menunggu Kartu</span>
+              </div>
+            </div>
+            <div class="w-full h-2 bg-black/40 rounded-full overflow-hidden">
+              <div id="coachWinRateBar" class="h-full win-rate-bar-fill rounded-full" style="width: 0%;"></div>
+            </div>
+            <p id="coachTipText" class="text-xs sm:text-sm text-emerald-100 leading-relaxed">
+              Mulai ronde untuk melihat analisis kombinasi kartu Anda secara real-time beserta saran keputusan edukatif.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-black/30 border border-emerald-800/70 rounded-2xl p-3.5 sm:p-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-300/80 mb-2">Catatan Ronde</div>
+        <div id="roundLogList" class="space-y-1 max-h-32 overflow-y-auto text-xs text-emerald-200/85"></div>
+      </div>
+    </section>
+
+    <!-- 4. HALAMAN LEARN (AKADEMI TEXAS HOLD'EM) -->
+    <section id="view-learn" style="display: none;" class="space-y-5">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-white">Akademi Texas Hold'em</h2>
+          <p class="text-xs sm:text-sm text-emerald-300/80">Pelajari tahapan ronde, kombinasi kartu, simulasi bot otomatis, dan uji keputusan Anda.</p>
+        </div>
+        <button type="button" onclick="navigateTo('home')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-900/80 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 btn-tactile">
+          ← Menu Utama
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-emerald-950/90 p-1.5 rounded-2xl border border-emerald-800">
+        <button type="button" id="learnTabStages" onclick="switchLearnTab('stages')" class="py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-emerald-950 btn-tactile">
+          1. 5 Tahapan Ronde
+        </button>
+        <button type="button" id="learnTabHands" onclick="switchLearnTab('hands')" class="py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/60 btn-tactile">
+          2. 10 Kombinasi Kartu
+        </button>
+        <button type="button" id="learnTabSim" onclick="switchLearnTab('sim')" class="py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/60 btn-tactile">
+          3. Simulasi Main Bot
+        </button>
+        <button type="button" id="learnTabQuiz" onclick="switchLearnTab('quiz')" class="py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/60 btn-tactile">
+          4. Kuis Keputusan
+        </button>
+      </div>
+
+      <div id="learnPanelStages" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div id="learnPanelHands" style="display: none;" class="grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <div id="learnPanelSim" style="display: none;" class="bg-emerald-950/90 border border-emerald-800 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-800/80 pb-3.5">
+          <div>
+            <h3 class="text-lg font-extrabold text-white">Simulasi Main Bot Otomatis</h3>
+            <p class="text-xs sm:text-sm text-emerald-200/80">
+              Amati dua Bot Pelatih bertanding secara otomatis dan baca alasan keputusan mereka di setiap tahap.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" id="btnToggleBotSim" onclick="toggleBotSimulation()" class="px-4 py-2 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-emerald-950 btn-tactile">
+              ▶ Mulai Simulasi
+            </button>
+            <button type="button" onclick="stepBotSimulation()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-800 hover:bg-emerald-700 text-white border border-emerald-600 btn-tactile">
+              Langkah Berikutnya
+            </button>
+            <button type="button" onclick="resetBotSimulation(true)" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-900 hover:bg-emerald-800 text-emerald-200 border border-emerald-700 btn-tactile">
+              Ronde Baru
+            </button>
+          </div>
+        </div>
+
+        <div class="poker-rail">
+          <div class="poker-felt rounded-[1.75rem] p-4 sm:p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span id="simStageBadge" class="px-3 py-1 rounded-full bg-amber-400 text-emerald-950 font-extrabold">PRE-FLOP</span>
+              <span class="px-3.5 py-1 rounded-full bg-black/50 border border-amber-400/40 text-amber-300 font-bold">
+                🪙 Pot Simulasi: <span id="simPotDisplay">0</span> Poin
+              </span>
+            </div>
+
+            <div id="simBotsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+            <div class="flex flex-col items-center justify-center py-2">
+              <div id="simCommunityRow" class="flex items-center justify-center gap-2 flex-wrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-black/30 border border-amber-400/40 rounded-2xl p-4">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-1">Analisis Keputusan Bot</div>
+          <p id="simCommentaryText" class="text-xs sm:text-sm text-emerald-100 leading-relaxed">
+            Tekan "Mulai Simulasi" atau "Langkah Berikutnya" untuk melihat bagaimana bot mengevaluasi kombinasi kartu dan peluang menangnya.
+          </p>
+        </div>
+      </div>
+
+      <div id="learnPanelQuiz" style="display: none;" class="bg-emerald-950/90 border border-emerald-800 rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span id="quizProgressBadge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
+            Soal 1 / 4
+          </span>
+          <span id="quizScoreBadge" class="text-xs font-bold text-emerald-300">Skor Kuis: 0</span>
+        </div>
+
+        <div id="quizQuestionTitle" class="text-lg sm:text-xl font-extrabold text-white"></div>
+        <p id="quizQuestionContext" class="text-xs sm:text-sm text-emerald-200/85 leading-relaxed"></p>
+
+        <div id="quizCardsShowcase" class="flex flex-wrap items-center gap-4 bg-black/25 border border-emerald-800/70 rounded-2xl p-4"></div>
+
+        <div id="quizOptionsContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+        <div id="quizFeedbackBox" style="display: none;" class="rounded-2xl p-4 border text-xs sm:text-sm leading-relaxed"></div>
+
+        <div class="flex justify-end">
+          <button type="button" id="btnNextQuiz" onclick="nextQuizQuestion()" style="display: none;" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black bg-amber-400 text-emerald-950 btn-tactile">
+            Soal Berikutnya →
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-emerald-900/80 py-4 px-4 text-center text-[11px] sm:text-xs text-emerald-300/70">
+    Texas Hold'em Trainer • Simulasi edukasi strategi &amp; probabilitas menggunakan poin virtual (tanpa uang asli).
+  </footer>
+
+  <script>
+    const INITIAL_POINTS = 1000;
+    const SMALL_BLIND = 10;
+    const BIG_BLIND = 20;
+    const SUITS = ['S', 'H', 'D', 'C'];
+    const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
+
+    const appState = {
+      currentView: 'home',
+      virtualPoints: INITIAL_POINTS,
+      botDifficulty: 'normal',
+      mabarTab: 'local',
+      learnTab: 'stages',
+      localPlayerCount: 2,
+      gameMode: null,
+      localActionLock: false,
+      botTimerId: null,
+      localGame: null,
+      online: {
+        role: null,
+        playerName: '',
+        roomPin: '',
+        accessMode: 'locked',
+        roomData: null,
+        lastSeenVersion: -1,
+        pollingTimer: null,
+        isSyncing: false,
+        actionLock: false
+      },
+      sim: {
+        running: false,
+        timerId: null,
+        state: null
+      },
+      quiz: {
+        index: 0,
+        score: 0,
+        answered: false
+      }
+    };
+
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playSound(type = 'click') {
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        if (type === 'click') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(260, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        } else if (type === 'card') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(620, now + 0.08);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === 'win') {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const start = now + idx * 0.09;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.1, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.24);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function showToast(message, variant = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const el = document.createElement('div');
+      const colors = variant === 'error'
+        ? 'bg-rose-950/95 border-rose-500 text-rose-100'
+        : variant === 'success'
+          ? 'bg-emerald-900/95 border-emerald-400 text-emerald-50'
+          : 'bg-emerald-950/95 border-amber-400/70 text-amber-100';
+      el.className = `pointer-events-auto border rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold shadow-2xl card-deal-anim ${colors}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function formatPoints(num) {
+      return (Number(num) || 0).toLocaleString('id-ID');
+    }
+
+    function updateHeaderPoints() {
+      const pts = formatPoints(appState.virtualPoints);
+      const hdr = document.getElementById('headerPointsDisplay');
+      if (hdr) hdr.textContent = pts;
+      const homeBig = document.getElementById('homePointsBig');
+      if (homeBig) homeBig.textContent = `${pts} Poin`;
+    }
+
+    function resetVirtualPoints() {
+      playSound('click');
+      appState.virtualPoints = INITIAL_POINTS;
+      updateHeaderPoints();
+      showToast('Poin virtual direset menjadi 1.000 Poin.', 'success');
+    }
+
+    function triggerCoinAnimation(direction = 'pot') {
+      const layer = document.getElementById('coinAnimationLayer');
+      if (!layer) return;
+      playSound(direction === 'win' ? 'win' : 'card');
+      for (let i = 0; i < 4; i++) {
+        const coin = document.createElement('div');
+        coin.textContent = '🪙';
+        coin.className = `text-xl sm:text-2xl mx-1 ${direction === 'win' ? 'coin-fly-win' : 'coin-fly-pot'}`;
+        coin.style.animationDelay = `${i * 0.06}s`;
+        layer.appendChild(coin);
+        setTimeout(() => coin.remove(), 950);
+      }
+    }
+
+    function navigateTo(viewName) {
+      playSound('click');
+      if (viewName !== 'game') {
+        clearBotTimer();
+        appState.localActionLock = false;
+      }
+      if (viewName !== 'learn' && appState.sim.running) {
+        stopBotSimulation();
+      }
+      appState.currentView = viewName;
+
+      const views = ['home', 'mabar', 'game', 'learn'];
+      views.forEach((v) => {
+        const sec = document.getElementById(`view-${v}`);
+        if (!sec) return;
+        sec.style.display = v === viewName ? 'block' : 'none';
+      });
+
+      if (viewName === 'mabar') {
+        renderLocalPlayerNameInputs();
+        syncAdvancedSettingsUI();
+      } else if (viewName === 'learn') {
+        renderLearnContent();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function selectBotDifficulty(level) {
+      playSound('click');
+      appState.botDifficulty = level;
+      updateBotDifficultyButtons();
+      const labelMap = { easy: 'Mudah', normal: 'Normal', hard: 'Sulit' };
+      showToast(`Level Bot diatur ke: ${labelMap[level] || 'Normal'}.`, 'info');
+    }
+
+    function updateBotDifficultyButtons() {
+      const map = {
+        easy: document.getElementById('botLvlEasy'),
+        normal: document.getElementById('botLvlNormal'),
+        hard: document.getElementById('botLvlHard')
+      };
+      Object.entries(map).forEach(([key, btn]) => {
+        if (!btn) return;
+        const active = appState.botDifficulty === key;
+        btn.className = active
+          ? 'py-1.5 px-2 rounded-xl text-xs font-extrabold bg-amber-400 text-emerald-950 border border-amber-300 btn-tactile'
+          : 'py-1.5 px-2 rounded-xl text-xs font-bold bg-emerald-900/90 text-emerald-200 border border-emerald-700/60 btn-tactile';
+      });
+    }
+
+    function createDeck52() {
+      const deck = [];
+      for (const s of SUITS) {
+        for (const r of RANKS) {
+          deck.push(`${r}${s}`);
+        }
+      }
+      return deck;
+    }
+
+    function shuffleDeck(deckInput) {
+      const deck = [...deckInput];
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function parseCard(cardCode) {
+      const rankChar = cardCode[0];
+      const suitChar = cardCode[1];
+      const rankVal = RANKS.indexOf(rankChar) + 2;
+      const rankLabel = rankChar === 'T' ? '10' : rankChar;
+      const suitMap = {
+        S: { symbol: '♠', name: 'Spade', isRed: false },
+        H: { symbol: '♥', name: 'Heart', isRed: true },
+        D: { symbol: '♦', name: 'Diamond', isRed: true },
+        C: { symbol: '♣', name: 'Club', isRed: false }
+      };
+      return {
+        code: cardCode,
+        rankChar,
+        rankVal,
+        rankLabel,
+        suitChar,
+        ...(suitMap[suitChar] || { symbol: '♠', name: 'Spade', isRed: false })
+      };
+    }
+
+    function buildPlayingCardHTML(cardCode, options = {}) {
+      const {
+        faceDown = false,
+        isWinner = false,
+        size = 'md',
+        animClass = 'card-deal-anim'
+      } = options;
+
+      const sizeClasses = size === 'sm'
+        ? 'w-11 h-16 sm:w-12 sm:h-[68px] rounded-lg text-xs'
+        : size === 'lg'
+          ? 'w-16 h-24 sm:w-20 sm:h-28 rounded-xl text-base'
+          : 'w-14 h-20 sm:w-16 sm:h-24 rounded-xl text-sm';
+
+      if (faceDown) {
+        return `
+          <div class="${sizeClasses} ${animClass} card-back-pattern border-2 border-amber-200/70 shadow-md flex items-center justify-center select-none shrink-0">
+            <span class="text-amber-300/80 font-black text-xs sm:text-sm">✦</span>
+          </div>
+        `;
+      }
+
+      const c = parseCard(cardCode);
+      const colorClass = c.isRed ? 'text-rose-600' : 'text-slate-900';
+      const glowClass = isWinner ? 'winning-card-glow' : '';
+
+      return `
+        <div class="${sizeClasses} ${animClass} ${glowClass} bg-white border-2 border-slate-200 shadow-lg p-1.5 flex flex-col justify-between select-none shrink-0 ${colorClass}">
+          <div class="flex items-center justify-between leading-none font-black">
+            <span>${c.rankLabel}</span>
+            <span class="text-[11px] sm:text-xs">${c.symbol}</span>
+          </div>
+          <div class="self-center text-lg sm:text-2xl leading-none">${c.symbol}</div>
+          <div class="flex items-center justify-between leading-none font-black rotate-180">
+            <span>${c.rankLabel}</span>
+            <span class="text-[11px] sm:text-xs">${c.symbol}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCommunityCards(communityCards = [], winningCardsSet = new Set(), revealedCount = 0) {
+      const row = document.getElementById('communityCardsRow');
+      const hint = document.getElementById('communityStageHint');
+      if (!row) return;
+
+      let html = '';
+      for (let i = 0; i < 5; i++) {
+        const card = communityCards[i];
+        const isRevealed = i < revealedCount && Boolean(card);
+        if (!isRevealed) {
+          html += buildPlayingCardHTML('AS', { faceDown: true, size: 'md', animClass: '' });
+        } else {
+          html += buildPlayingCardHTML(card, {
+            faceDown: false,
+            isWinner: winningCardsSet.has(card),
+            size: 'md',
+            animClass: 'card-flip-anim'
+          });
+        }
+      }
+      row.innerHTML = html;
+
+      if (hint) {
+        if (revealedCount === 0) hint.textContent = 'Pre-Flop • Kartu komunitas belum dibuka';
+        else if (revealedCount === 3) hint.textContent = 'Flop • 3 kartu komunitas pertama terbuka';
+        else if (revealedCount === 4) hint.textContent = 'Turn • 4 kartu komunitas terbuka';
+        else hint.textContent = 'River • Seluruh 5 kartu komunitas terbuka';
+      }
+    }
+
+    function getCombinations(arr, k) {
+      const results = [];
+      function helper(start, combo) {
+        if (combo.length === k) {
+          results.push([...combo]);
+          return;
+        }
+        for (let i = start; i <= arr.length - (k - combo.length); i++) {
+          combo.push(arr[i]);
+          helper(i + 1, combo);
+          combo.pop();
+        }
+      }
+      helper(0, []);
+      return results;
+    }
+
+    function evaluateFiveCards(fiveCards) {
+      const parsed = fiveCards.map(parseCard).sort((a, b) => b.rankVal - a.rankVal);
+      const vals = parsed.map((c) => c.rankVal);
+      const suits = parsed.map((c) => c.suitChar);
+
+      const isFlush = suits.every((s) => s === suits[0]);
+
+      let isStraight = false;
+      let straightHigh = 0;
+      const uniqueDesc = [...new Set(vals)];
+      if (uniqueDesc.length === 5) {
+        if (uniqueDesc[0] - uniqueDesc[4] === 4) {
+          isStraight = true;
+          straightHigh = uniqueDesc[0];
+        } else if (
+          uniqueDesc[0] === 14 &&
+          uniqueDesc[1] === 5 &&
+          uniqueDesc[2] === 4 &&
+          uniqueDesc[3] === 3 &&
+          uniqueDesc[4] === 2
+        ) {
+          isStraight = true;
+          straightHigh = 5;
+        }
+      }
+
+      const countMap = new Map();
+      for (const v of vals) {
+        countMap.set(v, (countMap.get(v) || 0) + 1);
+      }
+
+      const groups = [...countMap.entries()].sort((a, b) => {
+        if (b[1] !== a[1]) return b[1] - a[1];
+        return b[0] - a[0];
+      });
+
+      if (isFlush && isStraight && straightHigh === 14) {
+        return { category: 9, tiebreakers: [14], name: 'Royal Flush', bestFive: fiveCards };
+      }
+      if (isFlush && isStraight) {
+        return { category: 8, tiebreakers: [straightHigh], name: 'Straight Flush', bestFive: fiveCards };
+      }
+      if (groups[0][1] === 4) {
+        return { category: 7, tiebreakers: [groups[0][0], groups[1][0]], name: 'Four of a Kind', bestFive: fiveCards };
+      }
+      if (groups[0][1] === 3 && groups[1][1] === 2) {
+        return { category: 6, tiebreakers: [groups[0][0], groups[1][0]], name: 'Full House', bestFive: fiveCards };
+      }
+      if (isFlush) {
+        return { category: 5, tiebreakers: vals, name: 'Flush', bestFive: fiveCards };
+      }
+      if (isStraight) {
+        return { category: 4, tiebreakers: [straightHigh], name: 'Straight', bestFive: fiveCards };
+      }
+      if (groups[0][1] === 3) {
+        const kickers = groups.slice(1).map((g) => g[0]);
+        return { category: 3, tiebreakers: [groups[0][0], ...kickers], name: 'Three of a Kind', bestFive: fiveCards };
+      }
+      if (groups[0][1] === 2 && groups[1][1] === 2) {
+        const kicker = groups[2][0];
+        return { category: 2, tiebreakers: [groups[0][0], groups[1][0], kicker], name: 'Two Pair', bestFive: fiveCards };
+      }
+      if (groups[0][1] === 2) {
+        const kickers = groups.slice(1).map((g) => g[0]);
+        return { category: 1, tiebreakers: [groups[0][0], ...kickers], name: 'One Pair', bestFive: fiveCards };
+      }
+      return { category: 0, tiebreakers: vals, name: 'High Card', bestFive: fiveCards };
+    }
+
+    function compareEvaluations(a, b) {
+      if (a.category !== b.category) return a.category - b.category;
+      const len = Math.max(a.tiebreakers.length, b.tiebreakers.length);
+      for (let i = 0; i < len; i++) {
+        const av = a.tiebreakers[i] || 0;
+        const bv = b.tiebreakers[i] || 0;
+        if (av !== bv) return av - bv;
+      }
+      return 0;
+    }
+
+    function evaluateBestHand(holeCards = [], communityCards = []) {
+      const pool = [...holeCards, ...communityCards].filter(Boolean);
+      if (pool.length < 5) {
+        const sorted = [...pool].sort((x, y) => parseCard(y).rankVal - parseCard(x).rankVal);
+        if (pool.length === 2) {
+          const c1 = parseCard(pool[0]);
+          const c2 = parseCard(pool[1]);
+          if (c1.rankVal === c2.rankVal) {
+            return { category: 1, tiebreakers: [c1.rankVal], name: `Pair (${c1.rankLabel})`, bestFive: pool };
+          }
+          const high = c1.rankVal > c2.rankVal ? c1 : c2;
+          return { category: 0, tiebreakers: [high.rankVal], name: `High Card (${high.rankLabel})`, bestFive: pool };
+        }
+        const top = sorted[0] ? parseCard(sorted[0]).rankLabel : '-';
+        return { category: 0, tiebreakers: [], name: `High Card (${top})`, bestFive: sorted };
+      }
+
+      const combos = getCombinations(pool, 5);
+      let best = null;
+      for (const combo of combos) {
+        const ev = evaluateFiveCards(combo);
+        if (!best || compareEvaluations(ev, best) > 0) {
+          best = ev;
+        }
+      }
+      return best;
+    }
+
+    function calculateWinPercentage(holeCards = [], visibleCommunity = [], activeOpponentCount = 1, iterations = 120) {
+      if (!holeCards || holeCards.length < 2) return 0;
+      const oppCount = Math.max(1, Math.min(3, activeOpponentCount || 1));
+      const known = new Set([...holeCards, ...(visibleCommunity || [])].filter(Boolean));
+      const remainingPool = createDeck52().filter((c) => !known.has(c));
+      const neededCommunity = Math.max(0, 5 - (visibleCommunity ? visibleCommunity.length : 0));
+
+      if (remainingPool.length < neededCommunity + oppCount * 2) return 50;
+
+      let score = 0;
+      for (let i = 0; i < iterations; i++) {
+        const deck = shuffleDeck(remainingPool);
+        const simBoard = [...(visibleCommunity || [])];
+        for (let b = 0; b < neededCommunity; b++) {
+          simBoard.push(deck.pop());
+        }
+
+        const myEval = evaluateBestHand(holeCards, simBoard);
+        let lost = false;
+        let ties = 0;
+
+        for (let o = 0; o < oppCount; o++) {
+          const oppHole = [deck.pop(), deck.pop()];
+          const oppEval = evaluateBestHand(oppHole, simBoard);
+          const cmp = compareEvaluations(oppEval, myEval);
+          if (cmp > 0) {
+            lost = true;
+            break;
+          } else if (cmp === 0) {
+            ties += 1;
+          }
+        }
+
+        if (!lost) {
+          score += ties > 0 ? 1 / (ties + 1) : 1;
+        }
+      }
+
+      return Math.max(1, Math.min(99, Math.round((score / iterations) * 100)));
+    }
+
+    function generateCoachTip(holeCards, communityCards, stage, toCallAmount, potAmount, winRatePct = null) {
+      if (!holeCards || holeCards.length < 2) {
+        return {
+          badge: 'Menunggu Kartu',
+          winRateText: 'Win Rate: --%',
+          text: 'Kartu sedang dibagikan. Perhatikan nilai kartu dan besaran taruhan di pot.'
+        };
+      }
+
+      const evalHand = evaluateBestHand(holeCards, communityCards);
+      const c1 = parseCard(holeCards[0]);
+      const c2 = parseCard(holeCards[1]);
+      const winText = typeof winRatePct === 'number' ? `Win Rate ${winRatePct}%` : 'Win Rate --%';
+
+      if (!communityCards || communityCards.length === 0) {
+        const isPair = c1.rankVal === c2.rankVal;
+        const isSuited = c1.suitChar === c2.suitChar;
+        const highVal = Math.max(c1.rankVal, c2.rankVal);
+
+        let strengthLabel = 'Kartu Dasar';
+        let advice = '';
+
+        if (isPair && highVal >= 10) {
+          strengthLabel = 'Pasangan Tinggi';
+          advice = 'Anda memegang pasangan tinggi di Pre-Flop! Pertimbangkan Raise untuk membangun pot.';
+        } else if (isPair) {
+          strengthLabel = 'Pocket Pair';
+          advice = `Anda memiliki sepasang ${c1.rankLabel}. Jika taruhan masuk terjangkau, Call bisa menjadi pilihan bagus untuk mengincar Set.`;
+        } else if (highVal >= 13 && isSuited) {
+          strengthLabel = 'High Card Suited Kuat';
+          advice = `Kombinasi ${c1.rankLabel} dan ${c2.rankLabel} satu jenis memiliki potensi bagus. Mainkan secara terukur.`;
+        } else if (highVal >= 12) {
+          strengthLabel = 'Kartu Tinggi Cukup Baik';
+          advice = toCallAmount > 60
+            ? 'Taruhan di depan cukup besar untuk kartu tunggal tinggi; pertimbangkan risiko sebelum Call.'
+            : 'Anda memiliki kartu tinggi yang layak dimainkan. Anda bisa Call atau Check bila gratis.';
+        } else {
+          strengthLabel = 'Kartu Awal Lemah';
+          advice = toCallAmount > 0
+            ? 'Kombinasi awal ini relatif lemah. Fold membantu menghemat poin Anda.'
+            : 'Belum ada taruhan tambahan—Anda bisa Check untuk melihat Flop gratis.';
+        }
+
+        return {
+          badge: `${strengthLabel} (${evalHand.name})`,
+          winRateText: winText,
+          text: `Anda memiliki ${evalHand.name} (${winText}) — ${advice}`
+        };
+      }
+
+      let tipAdvice = '';
+      if (evalHand.category >= 6) {
+        tipAdvice = 'Kombinasi Anda sangat kuat! Pertimbangkan Raise untuk memaksimalkan poin.';
+      } else if (evalHand.category >= 3) {
+        tipAdvice = `Peluang menang cukup kuat (${evalHand.name}). Anda bisa Bet/Raise untuk menekan lawan.`;
+      } else if (evalHand.category === 2) {
+        tipAdvice = 'Anda memiliki Two Pair — Peluang menang cukup kuat. Tetap waspada pada kartu kombinasi di meja.';
+      } else if (evalHand.category === 1) {
+        tipAdvice = toCallAmount > potAmount * 0.6
+          ? 'One Pair bisa rentan jika lawan bertaruh sangat besar. Nilai kembali kekuatan tangan Anda.'
+          : 'Anda memiliki One Pair. Check atau Call terukur cukup masuk akal bila risiko masih wajar.';
+      } else {
+        tipAdvice = toCallAmount === 0
+          ? 'Belum ada pasangan terbentuk. Manfaatkan Check gratis bila tersedia.'
+          : 'Tangan masih berupa High Card. Jika taruhan mahal, Fold adalah opsi aman.';
+      }
+
+      return {
+        badge: `${evalHand.name} • ${stage}`,
+        winRateText: winText,
+        text: `Anda memiliki ${evalHand.name} (${winText}) — ${tipAdvice}`
+      };
+    }
+
+    function clearBotTimer() {
+      if (appState.botTimerId) {
+        clearTimeout(appState.botTimerId);
+        appState.botTimerId = null;
+      }
+    }
+
+    function updateWinRateVisuals(pct, labelOverride = null) {
+      const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+      const textVal = labelOverride || `${safePct}%`;
+      const tblVal = document.getElementById('tableWinRateValue');
+      const tblBar = document.getElementById('tableWinRateBar');
+      const seatVal = document.getElementById('localSeatWinRate');
+      const coachBadge = document.getElementById('coachWinRateBadge');
+      const coachBar = document.getElementById('coachWinRateBar');
+
+      if (tblVal) tblVal.textContent = textVal;
+      if (tblBar) tblBar.style.width = `${safePct}%`;
+      if (seatVal) seatVal.textContent = textVal;
+      if (coachBadge) coachBadge.textContent = `Win Rate: ${textVal}`;
+      if (coachBar) coachBar.style.width = `${safePct}%`;
+    }
+
+    function exitGameToMenu() {
+      playSound('click');
+      clearBotTimer();
+      stopOnlinePolling();
+      appState.localActionLock = false;
+      appState.gameMode = null;
+      appState.localGame = null;
+      navigateTo('home');
+    }
+
+    function startBotGame() {
+      playSound('card');
+      clearBotTimer();
+      appState.localActionLock = false;
+      appState.gameMode = 'bot';
+
+      const diffNames = { easy: 'Bot Pelatih (Mudah)', normal: 'Bot Pelatih (Normal)', hard: 'Bot Pelatih (Sulit)' };
+      const botName = diffNames[appState.botDifficulty] || 'Bot Pelatih (Normal)';
+
+      appState.localGame = {
+        mode: 'bot',
+        difficulty: appState.botDifficulty,
+        roundNumber: 0,
+        dealerIndex: 1,
+        players: [
+          { id: 'p1', name: 'Anda', isBot: false, points: appState.virtualPoints || INITIAL_POINTS, currentBet: 0, folded: false, actedThisStage: false, holeCards: [] },
+          { id: 'bot1', name: botName, isBot: true, points: INITIAL_POINTS, currentBet: 0, folded: false, actedThisStage: false, holeCards: [] }
+        ],
+        communityCards: [],
+        revealedCount: 0,
+        stage: 'PRE-FLOP',
+        pot: 0,
+        highestBet: 0,
+        currentTurn: 0,
+        privacyHidden: false,
+        winnerInfo: null,
+        logs: []
+      };
+
+      navigateTo('game');
+      dealNewLocalRound();
+    }
+
+    function switchMabarTab(tab) {
+      playSound('click');
+      appState.mabarTab = tab;
+      const isLocal = tab === 'local';
+      document.getElementById('tabMabarLocal').className = isLocal
+        ? 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-emerald-950 shadow btn-tactile'
+        : 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/60 btn-tactile';
+      document.getElementById('tabMabarOnline').className = !isLocal
+        ? 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-emerald-950 shadow btn-tactile'
+        : 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/60 btn-tactile';
+
+      document.getElementById('panelMabarLocal').style.display = isLocal ? 'block' : 'none';
+      document.getElementById('panelMabarOnline').style.display = !isLocal ? 'block' : 'none';
+    }
+
+    function setLocalPlayerCount(count) {
+      playSound('click');
+      appState.localPlayerCount = count;
+      [2, 3, 4].forEach((n) => {
+        const btn = document.getElementById(`countBtn${n}`);
+        if (!btn) return;
+        btn.className = n === count
+          ? 'py-2.5 rounded-xl text-sm font-extrabold bg-amber-400 text-emerald-950 border border-amber-300 btn-tactile'
+          : 'py-2.5 rounded-xl text-sm font-bold bg-emerald-900 text-emerald-100 border border-emerald-700 btn-tactile';
+      });
+      renderLocalPlayerNameInputs();
+    }
+
+    function renderLocalPlayerNameInputs() {
+      const container = document.getElementById('localPlayerNamesContainer');
+      if (!container) return;
+      const existing = [...container.querySelectorAll('input')].map((inp) => inp.value);
+      let html = '';
+      for (let i = 0; i < appState.localPlayerCount; i++) {
+        const val = existing[i] || `Pemain ${i + 1}`;
+        html += `
+          <div>
+            <label class="block text-xs font-bold text-emerald-300 mb-1">Nama Pemain ${i + 1}</label>
+            <input type="text" id="localPlayerName_${i}" maxlength="16" value="${val}" class="w-full bg-emerald-900/50 border border-emerald-700 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm text-white outline-none" />
+          </div>
+        `;
+      }
+      container.innerHTML = html;
+    }
+
+    function startLocalPassAndPlayGame() {
+      playSound('card');
+      clearBotTimer();
+      appState.localActionLock = false;
+      appState.gameMode = 'local';
+
+      const players = [];
+      for (let i = 0; i < appState.localPlayerCount; i++) {
+        const inp = document.getElementById(`localPlayerName_${i}`);
+        const rawName = inp ? inp.value.trim() : '';
+        players.push({
+          id: `lp_${i + 1}`,
+          name: rawName || `Pemain ${i + 1}`,
+          isBot: false,
+          points: INITIAL_POINTS,
+          currentBet: 0,
+          folded: false,
+          actedThisStage: false,
+          holeCards: []
+        });
+      }
+
+      appState.localGame = {
+        mode: 'local',
+        roundNumber: 0,
+        dealerIndex: players.length - 1,
+        players,
+        communityCards: [],
+        revealedCount: 0,
+        stage: 'PRE-FLOP',
+        pot: 0,
+        highestBet: 0,
+        currentTurn: 0,
+        privacyHidden: true,
+        winnerInfo: null,
+        logs: []
+      };
+
+      navigateTo('game');
+      dealNewLocalRound();
+    }
+
+    function dealNewLocalRound() {
+      clearBotTimer();
+      appState.localActionLock = false;
+      const g = appState.localGame;
+      if (!g) return;
+
+      g.players.forEach((p) => {
+        if (p.points < BIG_BLIND) p.points = INITIAL_POINTS;
+        p.currentBet = 0;
+        p.folded = false;
+        p.actedThisStage = false;
+        p.holeCards = [];
+      });
+
+      const deck = shuffleDeck(createDeck52());
+      g.roundNumber += 1;
+      g.dealerIndex = (g.dealerIndex + 1) % g.players.length;
+      g.communityCards = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+      g.revealedCount = 0;
+      g.stage = 'PRE-FLOP';
+      g.winnerInfo = null;
+      g.logs = [`Ronde #${g.roundNumber} dimulai.`];
+
+      for (let r = 0; r < 2; r++) {
+        for (const p of g.players) {
+          p.holeCards.push(deck.pop());
+        }
+      }
+
+      const sbIdx = g.players.length === 2 ? g.dealerIndex : (g.dealerIndex + 1) % g.players.length;
+      const bbIdx = g.players.length === 2 ? (g.dealerIndex + 1) % g.players.length : (g.dealerIndex + 2) % g.players.length;
+
+      const sbPay = Math.min(SMALL_BLIND, g.players[sbIdx].points);
+      g.players[sbIdx].points -= sbPay;
+      g.players[sbIdx].currentBet = sbPay;
+
+      const bbPay = Math.min(BIG_BLIND, g.players[bbIdx].points);
+      g.players[bbIdx].points -= bbPay;
+      g.players[bbIdx].currentBet = bbPay;
+
+      g.pot = sbPay + bbPay;
+      g.highestBet = Math.max(sbPay, bbPay);
+      g.currentTurn = (bbIdx + 1) % g.players.length;
+      g.privacyHidden = g.mode === 'local';
+
+      g.logs.push(`${g.players[sbIdx].name} memasang Small Blind (${sbPay}) & ${g.players[bbIdx].name} Big Blind (${bbPay}).`);
+      triggerCoinAnimation('pot');
+      renderLocalGameUI();
+      scheduleBotTurnIfNeeded();
+    }
+
+    function revealPassAndPlayCards() {
+      playSound('card');
+      if (!appState.localGame) return;
+      appState.localGame.privacyHidden = false;
+      renderLocalGameUI();
+    }
+
+    function findNextActivePlayerIndex(players, fromIndex) {
+      const len = players.length;
+      for (let step = 1; step <= len; step++) {
+        const idx = (fromIndex + step) % len;
+        if (!players[idx].folded && players[idx].points > 0) {
+          return idx;
+        }
+      }
+      return -1;
+    }
+
+    function isBettingRoundComplete(g) {
+      const active = g.players.filter((p) => !p.folded);
+      if (active.length <= 1) return true;
+      return active.every((p) => p.actedThisStage && (p.currentBet === g.highestBet || p.points === 0));
+    }
+
+    function finishLocalRoundWithWinner(winners, handLabel, bestFive = []) {
+      const g = appState.localGame;
+      g.stage = 'SHOWDOWN';
+      g.revealedCount = 5;
+      g.currentTurn = -1;
+      g.privacyHidden = false;
+
+      const share = Math.floor(g.pot / winners.length);
+      const remainder = g.pot % winners.length;
+      winners.forEach((w, i) => {
+        w.points += share + (i === 0 ? remainder : 0);
+      });
+
+      if (g.mode === 'bot') {
+        const human = g.players.find((p) => !p.isBot);
+        if (human) {
+          appState.virtualPoints = human.points;
+          updateHeaderPoints();
+        }
+      }
+
+      g.winnerInfo = {
+        winnerIds: winners.map((w) => w.id),
+        winnerNames: winners.map((w) => w.name),
+        potWon: g.pot,
+        handLabel,
+        bestFive
+      };
+      g.logs.push(`🏆 Pemenang: ${winners.map((w) => w.name).join(' & ')} (${handLabel}) — +${formatPoints(g.pot)} poin.`);
+      triggerCoinAnimation('win');
+    }
+
+    function advanceLocalStageOrShowdown(g) {
+      g.players.forEach((p) => {
+        p.currentBet = 0;
+        p.actedThisStage = false;
+      });
+      g.highestBet = 0;
+
+      if (g.stage === 'PRE-FLOP') {
+        g.stage = 'FLOP';
+        g.revealedCount = 3;
+        g.currentTurn = findNextActivePlayerIndex(g.players, g.dealerIndex);
+        g.logs.push(`Tahap Flop dibuka: ${g.communityCards.slice(0, 3).join(', ')}.`);
+        playSound('card');
+      } else if (g.stage === 'FLOP') {
+        g.stage = 'TURN';
+        g.revealedCount = 4;
+        g.currentTurn = findNextActivePlayerIndex(g.players, g.dealerIndex);
+        g.logs.push(`Tahap Turn dibuka: ${g.communityCards[3]}.`);
+        playSound('card');
+      } else if (g.stage === 'TURN') {
+        g.stage = 'RIVER';
+        g.revealedCount = 5;
+        g.currentTurn = findNextActivePlayerIndex(g.players, g.dealerIndex);
+        g.logs.push(`Tahap River dibuka: ${g.communityCards[4]}.`);
+        playSound('card');
+      } else {
+        const contenders = g.players.filter((p) => !p.folded);
+        const evaluated = contenders.map((p) => ({
+          player: p,
+          eval: evaluateBestHand(p.holeCards, g.communityCards)
+        })).sort((a, b) => compareEvaluations(b.eval, a.eval));
+
+        const topEval = evaluated[0].eval;
+        const winners = evaluated.filter((item) => compareEvaluations(item.eval, topEval) === 0).map((item) => item.player);
+        finishLocalRoundWithWinner(winners, topEval.name, topEval.bestFive);
+      }
+
+      if (g.mode === 'local' && g.stage !== 'SHOWDOWN') {
+        g.privacyHidden = true;
+      }
+    }
+
+    function applyLocalPlayerAction(playerIdx, actionType, raiseAddAmount = 40) {
+      const g = appState.localGame;
+      if (!g || g.stage === 'SHOWDOWN') return;
+
+      appState.localActionLock = false;
+      const targetIdx = (g.currentTurn >= 0 && g.currentTurn < g.players.length && !g.players[g.currentTurn].folded)
+        ? g.currentTurn
+        : playerIdx;
+      g.currentTurn = targetIdx;
+
+      clearBotTimer();
+      appState.localActionLock = true;
+
+      try {
+        const player = g.players[targetIdx];
+        if (!player || player.folded) {
+          g.currentTurn = findNextActivePlayerIndex(g.players, targetIdx);
+          return;
+        }
+
+        const toCall = Math.max(0, g.highestBet - player.currentBet);
+
+        if (actionType === 'fold') {
+          player.folded = true;
+          player.actedThisStage = true;
+          playSound('click');
+          g.logs.push(`${player.name} melakukan Fold.`);
+
+          if (g.mode === 'bot' && !player.isBot) {
+            const botWinner = g.players.find((p) => p.isBot);
+            if (botWinner) {
+              finishLocalRoundWithWinner([botWinner], `${player.name} melakukan Fold`);
+              renderLocalGameUI();
+              return;
+            }
+          }
+        } else if (actionType === 'check_call') {
+          if (toCall === 0) {
+            player.actedThisStage = true;
+            playSound('click');
+            g.logs.push(`${player.name} melakukan Check.`);
+          } else {
+            const pay = Math.min(toCall, player.points);
+            player.points -= pay;
+            player.currentBet += pay;
+            g.pot += pay;
+            player.actedThisStage = true;
+            triggerCoinAnimation('pot');
+            g.logs.push(`${player.name} melakukan Call (${pay} poin).`);
+          }
+        } else if (actionType === 'raise') {
+          const cleanRaise = Math.max(BIG_BLIND, parseInt(raiseAddAmount, 10) || BIG_BLIND);
+          const targetTotal = g.highestBet + cleanRaise;
+          const needed = Math.max(0, targetTotal - player.currentBet);
+          const actualPay = Math.min(needed, player.points);
+
+          if (actualPay <= 0) {
+            player.actedThisStage = true;
+            playSound('click');
+            g.logs.push(`${player.name} melakukan Check.`);
+          } else {
+            player.points -= actualPay;
+            player.currentBet += actualPay;
+            g.pot += actualPay;
+            if (player.currentBet > g.highestBet) {
+              g.highestBet = player.currentBet;
+              g.players.forEach((p, idx) => {
+                if (idx !== targetIdx && !p.folded) p.actedThisStage = false;
+              });
+            }
+            player.actedThisStage = true;
+            triggerCoinAnimation('pot');
+            g.logs.push(`${player.name} melakukan Raise ke total ${g.highestBet} poin (+${actualPay}).`);
+          }
+        }
+
+        if (g.mode === 'bot' && !player.isBot) {
+          appState.virtualPoints = player.points;
+          updateHeaderPoints();
+        }
+
+        const remaining = g.players.filter((p) => !p.folded);
+        if (remaining.length === 1) {
+          finishLocalRoundWithWinner([remaining[0]], 'Lawan melakukan Fold');
+          return;
+        }
+
+        if (isBettingRoundComplete(g)) {
+          advanceLocalStageOrShowdown(g);
+        } else {
+          const nextIdx = findNextActivePlayerIndex(g.players, targetIdx);
+          if (nextIdx === -1) {
+            advanceLocalStageOrShowdown(g);
+          } else {
+            g.currentTurn = nextIdx;
+            if (g.mode === 'local') g.privacyHidden = true;
+          }
+        }
+      } finally {
+        appState.localActionLock = false;
+      }
+
+      renderLocalGameUI();
+      scheduleBotTurnIfNeeded();
+    }
+
+    function scheduleBotTurnIfNeeded() {
+      clearBotTimer();
+      const g = appState.localGame;
+      if (!g || g.mode !== 'bot' || g.stage === 'SHOWDOWN' || appState.localActionLock) return;
+      const turnSnapshot = g.currentTurn;
+      const currentP = g.players[turnSnapshot];
+      if (!currentP || !currentP.isBot || currentP.folded) return;
+
+      appState.botTimerId = setTimeout(() => {
+        appState.botTimerId = null;
+        if (!appState.localGame || appState.localGame.stage === 'SHOWDOWN' || appState.localActionLock) return;
+        if (appState.localGame.currentTurn !== turnSnapshot) return;
+        const bot = appState.localGame.players[turnSnapshot];
+        if (!bot || !bot.isBot || bot.folded) return;
+
+        const visibleBoard = appState.localGame.communityCards.slice(0, appState.localGame.revealedCount);
+        const evalBot = evaluateBestHand(bot.holeCards, visibleBoard);
+        const winPct = calculateWinPercentage(bot.holeCards, visibleBoard, 1, 70);
+        const toCall = Math.max(0, appState.localGame.highestBet - bot.currentBet);
+        const diff = g.difficulty || 'normal';
+
+        let action = 'check_call';
+        let raiseAmt = 40;
+
+        if (diff === 'easy') {
+          if (toCall > 100 && evalBot.category === 0 && Math.random() < 0.5) action = 'fold';
+          else if (winPct > 72 && bot.points > 80 && Math.random() < 0.35) { action = 'raise'; raiseAmt = 20; }
+        } else if (diff === 'hard') {
+          if (winPct >= 62 && bot.points > 80) { action = 'raise'; raiseAmt = 60; }
+          else if (toCall > 80 && winPct < 35 && Math.random() < 0.75) action = 'fold';
+        } else {
+          if (evalBot.category >= 2 && bot.points > 80 && Math.random() < 0.65) { action = 'raise'; raiseAmt = 40; }
+          else if (toCall > 120 && evalBot.category === 0 && Math.random() < 0.6) action = 'fold';
+        }
+
+        applyLocalPlayerAction(turnSnapshot, action, raiseAmt);
+      }, 650);
+    }
+
+    function renderLocalGameUI() {
+      const g = appState.localGame;
+      if (!g) return;
+
+      document.getElementById('onlineSyncMiniBtn').style.display = 'none';
+      const diffTag = g.mode === 'bot' ? ` • ${(g.difficulty || 'normal').toUpperCase()}` : '';
+      document.getElementById('gameModeBadge').textContent = g.mode === 'bot' ? `VS BOT${diffTag}` : 'MABAR 1 HP';
+      document.getElementById('gameStageBadge').textContent = g.stage;
+      document.getElementById('gameRoundInfo').textContent = `Ronde #${g.roundNumber}`;
+      document.getElementById('tablePotDisplay').textContent = `${formatPoints(g.pot)} Poin`;
+      const p3dLabel = document.getElementById('three3dPotLabel');
+      if (p3dLabel) p3dLabel.textContent = `Pot 3D: ${formatPoints(g.pot)}`;
+      updateThreeSceneState(g.pot, g.revealedCount);
+
+      const isShowdown = g.stage === 'SHOWDOWN';
+      const winningCardsSet = new Set(g.winnerInfo && Array.isArray(g.winnerInfo.bestFive) ? g.winnerInfo.bestFive : []);
+
+      const privacyOverlay = document.getElementById('privacyScreenOverlay');
+      if (g.mode === 'local' && g.privacyHidden && !isShowdown && g.currentTurn >= 0) {
+        const turnPlayer = g.players[g.currentTurn];
+        document.getElementById('privacyScreenMessage').textContent =
+          `Serahkan HP ke ${turnPlayer.name}, lalu tekan tombol di bawah untuk melihat kartu`;
+        privacyOverlay.style.display = 'block';
+      } else {
+        privacyOverlay.style.display = 'none';
+      }
+
+      renderCommunityCards(g.communityCards, isShowdown ? winningCardsSet : new Set(), g.revealedCount);
+
+      const focusIdx = g.mode === 'bot' ? 0 : (g.currentTurn >= 0 ? g.currentTurn : 0);
+      const focusPlayer = g.players[focusIdx];
+      const opponents = g.players.filter((_, idx) => idx !== focusIdx);
+
+      const oppArea = document.getElementById('opponentsArea');
+      oppArea.className = `relative z-10 grid grid-cols-1 ${opponents.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : opponents.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 mb-6`;
+
+      oppArea.innerHTML = opponents.map((opp) => {
+        const oppIdx = g.players.findIndex((p) => p.id === opp.id);
+        const isTurn = !isShowdown && g.currentTurn === oppIdx;
+        const isWinner = g.winnerInfo && g.winnerInfo.winnerIds.includes(opp.id);
+        const revealOppCards = isShowdown && !opp.folded;
+
+        return `
+          <div class="bg-emerald-950/85 border ${isWinner ? 'border-amber-400 ring-2 ring-amber-400/50' : isTurn ? 'border-amber-400 turn-glow' : 'border-emerald-800/70'} rounded-2xl p-3 flex items-center justify-between gap-2 transition-all">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-sm text-white truncate">${opp.name}</span>
+                ${opp.folded ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-900 text-rose-200">FOLD</span>' : ''}
+                ${isTurn ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950">GILIRAN</span>' : ''}
+              </div>
+              <div class="text-xs text-amber-300 font-semibold mt-0.5">🪙 ${formatPoints(opp.points)} Poin</div>
+              <div class="text-[11px] text-emerald-300/80">Bet: ${opp.currentBet}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${opp.holeCards.map((c) => buildPlayingCardHTML(c, {
+                faceDown: !revealOppCards,
+                isWinner: isShowdown && isWinner && winningCardsSet.has(c),
+                size: 'sm'
+              })).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const isFocusTurn = !isShowdown && g.currentTurn === focusIdx && !focusPlayer.folded;
+      const hideFocusCards = g.mode === 'local' && g.privacyHidden && !isShowdown;
+
+      const seatEl = document.getElementById('activePlayerSeat');
+      seatEl.className = `relative z-10 bg-emerald-950/90 backdrop-blur-md border ${isFocusTurn ? 'border-amber-400 turn-glow' : 'border-emerald-700/80'} rounded-2xl p-4 sm:p-5 transition-all`;
+
+      document.getElementById('localSeatName').textContent = focusPlayer.name;
+      document.getElementById('localSeatRoleBadge').textContent = focusPlayer.folded ? 'Fold' : (focusPlayer.isBot ? 'Bot' : 'Pemain');
+      document.getElementById('localTurnIndicator').style.display = isFocusTurn ? 'inline-block' : 'none';
+      document.getElementById('localSeatPoints').textContent = formatPoints(focusPlayer.points);
+      document.getElementById('localSeatBet').textContent = focusPlayer.currentBet;
+
+      const activeOppCount = g.players.filter((p, idx) => idx !== focusIdx && !p.folded).length;
+      const visibleCommunity = g.communityCards.slice(0, g.revealedCount);
+      const winRatePct = focusPlayer.folded
+        ? 0
+        : isShowdown
+          ? (g.winnerInfo && g.winnerInfo.winnerIds.includes(focusPlayer.id) ? 100 : 0)
+          : calculateWinPercentage(focusPlayer.holeCards, visibleCommunity, activeOppCount);
+
+      const winRateStr = focusPlayer.folded && !isShowdown ? '0% (Fold)' : `${winRatePct}%`;
+      updateWinRateVisuals(focusPlayer.folded && !isShowdown ? 0 : winRatePct, winRateStr);
+
+      document.getElementById('localHoleCardsRow').innerHTML = focusPlayer.holeCards.map((c) => buildPlayingCardHTML(c, {
+        faceDown: hideFocusCards,
+        isWinner: isShowdown && g.winnerInfo && g.winnerInfo.winnerIds.includes(focusPlayer.id) && winningCardsSet.has(c),
+        size: 'md'
+      })).join('');
+
+      const banner = document.getElementById('roundBanner');
+      if (isShowdown && g.winnerInfo) {
+        banner.style.display = 'block';
+        document.getElementById('roundBannerTitle').textContent =
+          `🏆 Pemenang Ronde: ${g.winnerInfo.winnerNames.join(' & ')} (+${formatPoints(g.winnerInfo.potWon)} Poin)`;
+        document.getElementById('roundBannerDesc').textContent =
+          `Kombinasi: ${g.winnerInfo.handLabel}. Klik "Ronde Baru" untuk bermain lagi.`;
+      } else {
+        banner.style.display = 'none';
+      }
+
+      const toCall = Math.max(0, g.highestBet - focusPlayer.currentBet);
+      const humanCanAct = !isShowdown && !focusPlayer.folded && !focusPlayer.isBot && g.currentTurn === focusIdx;
+      document.getElementById('btnFold').disabled = !humanCanAct;
+      document.getElementById('btnCheckCall').disabled = !humanCanAct;
+      document.getElementById('btnRaise').disabled = !humanCanAct || focusPlayer.points <= toCall;
+      document.getElementById('btnCheckCall').textContent = toCall === 0 ? 'Check' : `Call (${toCall})`;
+
+      const turnMsg = document.getElementById('turnStatusMessage');
+      if (isShowdown) {
+        turnMsg.textContent = 'Ronde selesai. Tekan "Ronde Baru" untuk bermain ronde berikutnya.';
+      } else if (focusPlayer.folded) {
+        turnMsg.textContent = 'Anda sudah Fold pada ronde ini. Menunggu ronde selesai atau tekan "Ronde Baru".';
+      } else if (g.mode === 'bot' && g.currentTurn === 1) {
+        turnMsg.textContent = 'Bot Pelatih sedang mempertimbangkan langkah...';
+      } else {
+        const activeTurnPlayer = g.players[g.currentTurn];
+        turnMsg.textContent = `Giliran ${activeTurnPlayer ? activeTurnPlayer.name : '-'} • Taruhan tertinggi saat ini: ${g.highestBet} poin.`;
+      }
+
+      const coach = generateCoachTip(focusPlayer.holeCards, visibleCommunity, g.stage, toCall, g.pot, winRatePct);
+      document.getElementById('coachHandBadge').textContent = coach.badge;
+      document.getElementById('coachTipText').textContent = coach.text;
+
+      document.getElementById('roundLogList').innerHTML = [...g.logs].reverse().map((entry) =>
+        `<div class="py-0.5 border-b border-emerald-900/60 last:border-none">• ${entry}</div>`
+      ).join('');
+    }
+
+    function handleNewRoundClick() {
+      if (appState.gameMode === 'bot' || appState.gameMode === 'local') {
+        dealNewLocalRound();
+      } else if (appState.gameMode === 'online') {
+        if (appState.online.role === 'host') {
+          hostStartOnlineRound();
+        } else {
+          showToast('Hanya Host yang dapat memulai ronde baru.', 'info');
+        }
+      }
+    }
+
+    function playerAction(actionType) {
+      if (appState.gameMode === 'bot' || appState.gameMode === 'local') {
+        const g = appState.localGame;
+        if (!g || appState.localActionLock) return;
+        const raiseVal = parseInt(document.getElementById('raiseAmountInput').value, 10) || 40;
+        applyLocalPlayerAction(g.currentTurn, actionType, raiseVal);
+      } else if (appState.gameMode === 'online') {
+        submitOnlinePlayerAction(actionType);
+      }
+    }
+
+    function syncAdvancedSettingsUI() {
+      const urlInp = document.getElementById('advancedBinUrlInput');
+      const keyInp = document.getElementById('advancedApiKeyInput');
+      if (urlInp) urlInp.value = DEFAULT_JSONBIN_URL;
+      if (keyInp) keyInp.value = EMBEDDED_MASTER_KEY;
+    }
+
+    function setOnlineAccessMode(mode) {
+      playSound('click');
+      appState.online.accessMode = mode;
+      document.getElementById('accessLockedBtn').className = mode === 'locked'
+        ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-amber-400 text-emerald-950 border border-amber-300 btn-tactile'
+        : 'py-2 px-3 rounded-xl text-xs font-bold bg-emerald-900 text-emerald-200 border border-emerald-700 btn-tactile';
+      document.getElementById('accessPublicBtn').className = mode === 'public'
+        ? 'py-2 px-3 rounded-xl text-xs font-extrabold bg-amber-400 text-emerald-950 border border-amber-300 btn-tactile'
+        : 'py-2 px-3 rounded-xl text-xs font-bold bg-emerald-900 text-emerald-200 border border-emerald-700 btn-tactile';
+    }
+
+    function generateRandomPin() {
+      playSound('click');
+      const pin = String(Math.floor(1000 + Math.random() * 9000));
+      document.getElementById('onlineRoomPinInput').value = pin;
+    }
+
+    function copyRoomPin() {
+      const pin = document.getElementById('onlineRoomPinInput').value.trim();
+      if (!pin) {
+        showToast('Masukkan atau acak PIN terlebih dahulu.', 'error');
+        return;
+      }
+      playSound('click');
+      const temp = document.createElement('textarea');
+      temp.value = pin;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`PIN ${pin} disalin ke clipboard.`, 'success');
+    }
+
+    function setSyncIndicator(status, text) {
+      const badge = document.getElementById('onlineSyncBadge');
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = status === 'error'
+        ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-950 text-rose-200 border border-rose-700'
+        : status === 'syncing'
+          ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40'
+          : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/70';
+    }
+
+    async function jsonbinGet() {
+      const res = await fetch(DEFAULT_JSONBIN_URL, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': EMBEDDED_MASTER_KEY
+        }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      return json.record;
+    }
+
+    async function jsonbinPut(payloadObject) {
+      const res = await fetch(DEFAULT_JSONBIN_URL, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': EMBEDDED_MASTER_KEY
+        },
+        body: JSON.stringify(payloadObject)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      return json.record || payloadObject;
+    }
+
+    function validateOnlineInputs() {
+      const name = document.getElementById('onlinePlayerNameInput').value.trim();
+      const pin = document.getElementById('onlineRoomPinInput').value.trim();
+      if (!name) {
+        showToast('Silakan isi Nama Pemain terlebih dahulu.', 'error');
+        return null;
+      }
+      if (!/^\d{4,6}$/.test(pin)) {
+        showToast('PIN Room harus berupa 4–6 digit angka.', 'error');
+        return null;
+      }
+      return { name, pin };
+    }
+
+    async function createOnlineRoom() {
+      const creds = validateOnlineInputs();
+      if (!creds) return;
+
+      playSound('click');
+      setSyncIndicator('syncing', 'Membuat room baru...');
+      try {
+        const roomObject = {
+          roomPin: creds.pin,
+          accessMode: appState.online.accessMode,
+          hostName: creds.name,
+          status: 'LOBBY',
+          actionVersion: 1,
+          updatedAt: Date.now(),
+          players: [
+            {
+              id: `u_${Date.now()}`,
+              name: creds.name,
+              isHost: true,
+              points: appState.virtualPoints || INITIAL_POINTS,
+              currentBet: 0,
+              folded: false,
+              actedThisStage: false,
+              holeCards: []
+            }
+          ],
+          gameState: null
+        };
+
+        await jsonbinPut(roomObject);
+
+        appState.online.role = 'host';
+        appState.online.playerName = creds.name;
+        appState.online.roomPin = creds.pin;
+        appState.online.roomData = roomObject;
+        appState.online.lastSeenVersion = roomObject.actionVersion;
+
+        enterOnlineLobbyUI(roomObject);
+        startOnlinePolling();
+        setSyncIndicator('synced', `Tersinkronisasi (v${roomObject.actionVersion})`);
+        showToast(`Room PIN ${creds.pin} berhasil dibuat!`, 'success');
+      } catch (err) {
+        setSyncIndicator('error', 'Gagal membuat room');
+        showToast(`Gagal membuat room: ${err.message}`, 'error');
+      }
+    }
+
+    async function joinOnlineRoom() {
+      const creds = validateOnlineInputs();
+      if (!creds) return;
+
+      playSound('click');
+      setSyncIndicator('syncing', 'Mencari room...');
+      try {
+        const record = await jsonbinGet();
+        if (!record || !record.roomPin || String(record.roomPin) !== String(creds.pin)) {
+          setSyncIndicator('error', 'PIN Room tidak ditemukan');
+          showToast('Room dengan PIN tersebut tidak ditemukan.', 'error');
+          return;
+        }
+
+        const players = Array.isArray(record.players) ? [...record.players] : [];
+        const existingIdx = players.findIndex((p) => p.name === creds.name);
+
+        if (existingIdx === -1) {
+          if (players.length >= 4) {
+            setSyncIndicator('error', 'Room penuh (maks. 4 pemain)');
+            showToast('Room sudah penuh (maksimal 4 pemain).', 'error');
+            return;
+          }
+          players.push({
+            id: `u_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+            name: creds.name,
+            isHost: false,
+            points: appState.virtualPoints || INITIAL_POINTS,
+            currentBet: 0,
+            folded: false,
+            actedThisStage: false,
+            holeCards: []
+          });
+        }
+
+        const nextVersion = (Number(record.actionVersion) || 1) + 1;
+        const updatedRoom = {
+          ...record,
+          players,
+          actionVersion: nextVersion,
+          updatedAt: Date.now()
+        };
+
+        await jsonbinPut(updatedRoom);
+
+        appState.online.role = record.hostName === creds.name ? 'host' : 'client';
+        appState.online.playerName = creds.name;
+        appState.online.roomPin = creds.pin;
+        appState.online.roomData = updatedRoom;
+        appState.online.lastSeenVersion = nextVersion;
+
+        setSyncIndicator('synced', `Tersinkronisasi (v${nextVersion})`);
+        startOnlinePolling();
+
+        if (updatedRoom.status === 'PLAYING' && updatedRoom.gameState) {
+          appState.gameMode = 'online';
+          navigateTo('game');
+          renderOnlineGameUI(updatedRoom);
+        } else {
+          enterOnlineLobbyUI(updatedRoom);
+        }
+        showToast(`Berhasil bergabung ke Room PIN ${creds.pin}.`, 'success');
+      } catch (err) {
+        setSyncIndicator('error', 'Gagal bergabung');
+        showToast(`Gagal bergabung ke room: ${err.message}`, 'error');
+      }
+    }
+
+    function enterOnlineLobbyUI(room) {
+      document.getElementById('onlineJoinCreateBox').style.display = 'none';
+      document.getElementById('onlineLobbyBox').style.display = 'block';
+      document.getElementById('lobbyPinDisplay').textContent = room.roomPin;
+      document.getElementById('lobbyAccessBadge').textContent = room.accessMode === 'public' ? 'Publik' : 'Terkunci Sandi';
+
+      const players = room.players || [];
+      document.getElementById('lobbyPlayerCount').textContent = players.length;
+      document.getElementById('lobbyPlayersList').innerHTML = players.map((p, idx) => `
+        <div class="bg-emerald-900/45 border border-emerald-700/70 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <span class="text-sm font-bold text-white">${idx + 1}. ${p.name}</span>
+            ${p.name === appState.online.playerName ? '<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">Anda</span>' : ''}
+          </div>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${p.isHost ? 'bg-amber-400/20 text-amber-300' : 'bg-emerald-950 text-emerald-300'}">
+            ${p.isHost ? 'Host' : 'Pemain'}
+          </span>
+        </div>
+      `).join('');
+
+      const isHost = appState.online.role === 'host';
+      document.getElementById('btnHostStartOnlineRound').style.display = isHost ? 'inline-block' : 'none';
+      document.getElementById('lobbyHostHint').textContent = isHost
+        ? (players.length >= 2 ? 'Siap! Tekan "Mulai Ronde" untuk mengocok kartu.' : 'Anda bisa mulai sendiri atau menunggu teman bergabung (maks. 4 pemain).')
+        : 'Menunggu Host menekan tombol "Mulai Ronde"...';
+    }
+
+    async function hostStartOnlineRound() {
+      if (appState.online.role !== 'host' || !appState.online.roomData) return;
+      playSound('card');
+      setSyncIndicator('syncing', 'Mengocok dek & memulai ronde...');
+
+      try {
+        const room = appState.online.roomData;
+        const prevRound = room.gameState ? (room.gameState.roundNumber || 0) : 0;
+        const prevDealer = room.gameState ? (room.gameState.dealerIndex ?? -1) : -1;
+        const nextRound = prevRound + 1;
+        const dealerIndex = (prevDealer + 1) % room.players.length;
+
+        const deck = shuffleDeck(createDeck52());
+        const communityCards = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+
+        const players = room.players.map((p) => ({
+          ...p,
+          points: p.points < BIG_BLIND ? INITIAL_POINTS : p.points,
+          currentBet: 0,
+          folded: false,
+          actedThisStage: false,
+          holeCards: [deck.pop(), deck.pop()]
+        }));
+
+        const sbIdx = players.length === 2 ? dealerIndex : (dealerIndex + 1) % players.length;
+        const bbIdx = players.length === 2 ? (dealerIndex + 1) % players.length : (dealerIndex + 2) % players.length;
+
+        const sbPay = Math.min(SMALL_BLIND, players[sbIdx].points);
+        players[sbIdx].points -= sbPay;
+        players[sbIdx].currentBet = sbPay;
+
+        const bbPay = Math.min(BIG_BLIND, players[bbIdx].points);
+        players[bbIdx].points -= bbPay;
+        players[bbIdx].currentBet = bbPay;
+
+        const currentTurn = (bbIdx + 1) % players.length;
+        const nextVersion = (Number(room.actionVersion) || 1) + 1;
+
+        const gameState = {
+          roundNumber: nextRound,
+          dealerIndex,
+          communityCards,
+          revealedCount: 0,
+          stage: 'PRE-FLOP',
+          pot: sbPay + bbPay,
+          highestBet: Math.max(sbPay, bbPay),
+          currentTurn,
+          winnerInfo: null,
+          logs: [
+            `Ronde #${nextRound} dimulai oleh Host.`,
+            `${players[sbIdx].name} Small Blind (${sbPay}) & ${players[bbIdx].name} Big Blind (${bbPay}).`
+          ]
+        };
+
+        const updatedRoom = {
+          ...room,
+          status: 'PLAYING',
+          players,
+          gameState,
+          actionVersion: nextVersion,
+          updatedAt: Date.now()
+        };
+
+        await jsonbinPut(updatedRoom);
+        appState.online.roomData = updatedRoom;
+        appState.online.lastSeenVersion = nextVersion;
+        appState.gameMode = 'online';
+
+        setSyncIndicator('synced', `Tersinkronisasi (v${nextVersion})`);
+        triggerCoinAnimation('pot');
+        navigateTo('game');
+        renderOnlineGameUI(updatedRoom);
+      } catch (err) {
+        setSyncIndicator('error', 'Gagal memulai ronde');
+        showToast(`Gagal memulai ronde: ${err.message}`, 'error');
+      }
+    }
+
+    async function submitOnlinePlayerAction(actionType) {
+      if (appState.online.actionLock) return;
+      appState.online.actionLock = true;
+
+      try {
+        let room = appState.online.roomData;
+        try {
+          const latest = await jsonbinGet();
+          if (latest && String(latest.roomPin) === String(appState.online.roomPin)) {
+            const latestVer = Number(latest.actionVersion) || 0;
+            const localVer = Number(appState.online.lastSeenVersion) || 0;
+            if (latestVer > localVer) {
+              appState.online.roomData = latest;
+              appState.online.lastSeenVersion = latestVer;
+              renderOnlineGameUI(latest);
+              showToast('State room baru terdeteksi. Giliran telah diperbarui.', 'info');
+              return;
+            }
+            room = latest;
+          }
+        } catch (e) {}
+
+        if (!room || !room.gameState || room.gameState.stage === 'SHOWDOWN') return;
+
+        const gs = { ...room.gameState, logs: [...(room.gameState.logs || [])] };
+        const players = (room.players || []).map((p) => ({ ...p, holeCards: [...(p.holeCards || [])] }));
+        const turnIdx = gs.currentTurn;
+        const activePlayer = players[turnIdx];
+
+        if (!activePlayer || activePlayer.name !== appState.online.playerName) {
+          showToast('Bukan giliran Anda saat ini.', 'info');
+          return;
+        }
+
+        const toCall = Math.max(0, (gs.highestBet || 0) - (activePlayer.currentBet || 0));
+
+        if (actionType === 'fold') {
+          activePlayer.folded = true;
+          activePlayer.actedThisStage = true;
+          playSound('click');
+          gs.logs.push(`${activePlayer.name} melakukan Fold.`);
+        } else if (actionType === 'check_call') {
+          if (toCall === 0) {
+            activePlayer.actedThisStage = true;
+            playSound('click');
+            gs.logs.push(`${activePlayer.name} melakukan Check.`);
+          } else {
+            const pay = Math.min(toCall, activePlayer.points);
+            activePlayer.points -= pay;
+            activePlayer.currentBet = (activePlayer.currentBet || 0) + pay;
+            gs.pot = (gs.pot || 0) + pay;
+            activePlayer.actedThisStage = true;
+            triggerCoinAnimation('pot');
+            gs.logs.push(`${activePlayer.name} melakukan Call (${pay} poin).`);
+          }
+        } else if (actionType === 'raise') {
+          const raiseAdd = Math.max(BIG_BLIND, parseInt(document.getElementById('raiseAmountInput').value, 10) || 40);
+          const targetTotal = (gs.highestBet || 0) + raiseAdd;
+          const needed = Math.max(0, targetTotal - (activePlayer.currentBet || 0));
+          const pay = Math.min(needed, activePlayer.points);
+
+          if (pay <= 0) {
+            appState.online.actionLock = false;
+            return submitOnlinePlayerAction('check_call');
+          }
+
+          activePlayer.points -= pay;
+          activePlayer.currentBet = (activePlayer.currentBet || 0) + pay;
+          gs.pot = (gs.pot || 0) + pay;
+          if (activePlayer.currentBet > (gs.highestBet || 0)) {
+            gs.highestBet = activePlayer.currentBet;
+            players.forEach((p, idx) => {
+              if (idx !== turnIdx && !p.folded) p.actedThisStage = false;
+            });
+          }
+          activePlayer.actedThisStage = true;
+          triggerCoinAnimation('pot');
+          gs.logs.push(`${activePlayer.name} melakukan Raise ke total ${gs.highestBet} poin.`);
+        }
+
+        const remaining = players.filter((p) => !p.folded);
+        if (remaining.length === 1) {
+          gs.stage = 'SHOWDOWN';
+          gs.revealedCount = 5;
+          gs.currentTurn = -1;
+          remaining[0].points += gs.pot;
+          gs.winnerInfo = {
+            winnerIds: [remaining[0].id],
+            winnerNames: [remaining[0].name],
+            potWon: gs.pot,
+            handLabel: 'Lawan melakukan Fold',
+            bestFive: []
+          };
+          gs.logs.push(`🏆 ${remaining[0].name} memenangi ${gs.pot} poin.`);
+          triggerCoinAnimation('win');
+        } else if (players.filter((p) => !p.folded).every((p) => p.actedThisStage && (p.currentBet === gs.highestBet || p.points === 0))) {
+          players.forEach((p) => {
+            p.currentBet = 0;
+            p.actedThisStage = false;
+          });
+          gs.highestBet = 0;
+
+          if (gs.stage === 'PRE-FLOP') {
+            gs.stage = 'FLOP';
+            gs.revealedCount = 3;
+            gs.currentTurn = findNextActivePlayerIndex(players, gs.dealerIndex);
+            gs.logs.push(`Flop dibuka: ${(gs.communityCards || []).slice(0, 3).join(', ')}.`);
+          } else if (gs.stage === 'FLOP') {
+            gs.stage = 'TURN';
+            gs.revealedCount = 4;
+            gs.currentTurn = findNextActivePlayerIndex(players, gs.dealerIndex);
+            gs.logs.push(`Turn dibuka: ${(gs.communityCards || [])[3]}.`);
+          } else if (gs.stage === 'TURN') {
+            gs.stage = 'RIVER';
+            gs.revealedCount = 5;
+            gs.currentTurn = findNextActivePlayerIndex(players, gs.dealerIndex);
+            gs.logs.push(`River dibuka: ${(gs.communityCards || [])[4]}.`);
+          } else {
+            gs.stage = 'SHOWDOWN';
+            gs.revealedCount = 5;
+            gs.currentTurn = -1;
+            const evals = remaining.map((p) => ({
+              player: p,
+              eval: evaluateBestHand(p.holeCards, gs.communityCards)
+            })).sort((a, b) => compareEvaluations(b.eval, a.eval));
+            const bestScore = evals[0].eval;
+            const winners = evals.filter((item) => compareEvaluations(item.eval, bestScore) === 0).map((item) => item.player);
+            const share = Math.floor(gs.pot / winners.length);
+            const rem = gs.pot % winners.length;
+            winners.forEach((w, idx) => {
+              w.points += share + (idx === 0 ? rem : 0);
+            });
+            gs.winnerInfo = {
+              winnerIds: winners.map((w) => w.id),
+              winnerNames: winners.map((w) => w.name),
+              potWon: gs.pot,
+              handLabel: bestScore.name,
+              bestFive: bestScore.bestFive
+            };
+            gs.logs.push(`🏆 Pemenang Showdown: ${winners.map((w) => w.name).join(' & ')} (${bestScore.name}).`);
+            triggerCoinAnimation('win');
+          }
+        } else {
+          gs.currentTurn = findNextActivePlayerIndex(players, turnIdx);
+        }
+
+        const nextVersion = (Number(room.actionVersion) || 0) + 1;
+        const updatedRoom = {
+          ...room,
+          players,
+          gameState: gs,
+          actionVersion: nextVersion,
+          updatedAt: Date.now()
+        };
+
+        setSyncIndicator('syncing', 'Mengirim aksi...');
+        await jsonbinPut(updatedRoom);
+        appState.online.roomData = updatedRoom;
+        appState.online.lastSeenVersion = nextVersion;
+        setSyncIndicator('synced', `Tersinkronisasi (v${nextVersion})`);
+        renderOnlineGameUI(updatedRoom);
+      } catch (err) {
+        setSyncIndicator('error', 'Gagal mengirim aksi');
+        showToast(`Gagal mengirim aksi: ${err.message}`, 'error');
+      } finally {
+        appState.online.actionLock = false;
+      }
+    }
+
+    function renderOnlineGameUI(room) {
+      if (!room || !room.gameState) return;
+      const gs = room.gameState;
+      const players = room.players || [];
+      const meName = appState.online.playerName;
+      const myIdx = Math.max(0, players.findIndex((p) => p.name === meName));
+      const mePlayer = players[myIdx] || players[0];
+      const opponents = players.filter((_, idx) => idx !== myIdx);
+
+      document.getElementById('privacyScreenOverlay').style.display = 'none';
+      document.getElementById('onlineSyncMiniBtn').style.display = 'inline-block';
+      document.getElementById('gameModeBadge').textContent = `ONLINE PIN ${room.roomPin}`;
+      document.getElementById('gameStageBadge').textContent = gs.stage || 'PRE-FLOP';
+      document.getElementById('gameRoundInfo').textContent = `Ronde #${gs.roundNumber || 1} • v${room.actionVersion || 0}`;
+      document.getElementById('tablePotDisplay').textContent = `${formatPoints(gs.pot || 0)} Poin`;
+      const p3dLabel = document.getElementById('three3dPotLabel');
+      if (p3dLabel) p3dLabel.textContent = `Pot 3D: ${formatPoints(gs.pot || 0)}`;
+      updateThreeSceneState(gs.pot || 0, gs.revealedCount || 0);
+
+      const isShowdown = gs.stage === 'SHOWDOWN';
+      const winningCardsSet = new Set(gs.winnerInfo && Array.isArray(gs.winnerInfo.bestFive) ? gs.winnerInfo.bestFive : []);
+
+      renderCommunityCards(gs.communityCards || [], isShowdown ? winningCardsSet : new Set(), gs.revealedCount || 0);
+
+      const oppArea = document.getElementById('opponentsArea');
+      oppArea.className = `relative z-10 grid grid-cols-1 ${opponents.length <= 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : opponents.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 mb-6`;
+
+      oppArea.innerHTML = opponents.map((opp) => {
+        const oppIdx = players.findIndex((p) => p.id === opp.id);
+        const isTurn = !isShowdown && gs.currentTurn === oppIdx;
+        const isWinner = gs.winnerInfo && gs.winnerInfo.winnerIds.includes(opp.id);
+        const revealOpp = isShowdown && !opp.folded;
+        const cards = opp.holeCards && opp.holeCards.length === 2 ? opp.holeCards : ['AS', 'AS'];
+
+        return `
+          <div class="bg-emerald-950/85 border ${isWinner ? 'border-amber-400 ring-2 ring-amber-400/50' : isTurn ? 'border-amber-400 turn-glow' : 'border-emerald-800/70'} rounded-2xl p-3 flex items-center justify-between gap-2 transition-all">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-sm text-white truncate">${opp.name}</span>
+                ${opp.folded ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-900 text-rose-200">FOLD</span>' : ''}
+                ${isTurn ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950">GILIRAN</span>' : ''}
+              </div>
+              <div class="text-xs text-amber-300 font-semibold mt-0.5">🪙 ${formatPoints(opp.points)} Poin</div>
+              <div class="text-[11px] text-emerald-300/80">Bet: ${opp.currentBet || 0}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${cards.map((c) => buildPlayingCardHTML(c, {
+                faceDown: !revealOpp,
+                isWinner: isShowdown && isWinner && winningCardsSet.has(c),
+                size: 'sm'
+              })).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const isMyTurn = !isShowdown && gs.currentTurn === myIdx && mePlayer && !mePlayer.folded;
+      const seatEl = document.getElementById('activePlayerSeat');
+      seatEl.className = `relative z-10 bg-emerald-950/90 backdrop-blur-md border ${isMyTurn ? 'border-amber-400 turn-glow' : 'border-emerald-700/80'} rounded-2xl p-4 sm:p-5 transition-all`;
+
+      document.getElementById('localSeatName').textContent = `${mePlayer ? mePlayer.name : meName} (Anda)`;
+      document.getElementById('localSeatRoleBadge').textContent = appState.online.role === 'host' ? 'Host' : 'Pemain';
+      document.getElementById('localTurnIndicator').style.display = isMyTurn ? 'inline-block' : 'none';
+      document.getElementById('localSeatPoints').textContent = formatPoints(mePlayer ? mePlayer.points : 0);
+      document.getElementById('localSeatBet').textContent = mePlayer ? (mePlayer.currentBet || 0) : 0;
+
+      const myCards = mePlayer && Array.isArray(mePlayer.holeCards) && mePlayer.holeCards.length === 2
+        ? mePlayer.holeCards
+        : ['AS', 'AS'];
+
+      const activeOppCount = opponents.filter((p) => !p.folded).length;
+      const visibleCommunity = (gs.communityCards || []).slice(0, gs.revealedCount || 0);
+      const winRatePct = (mePlayer && mePlayer.folded)
+        ? 0
+        : isShowdown
+          ? (gs.winnerInfo && mePlayer && gs.winnerInfo.winnerIds.includes(mePlayer.id) ? 100 : 0)
+          : calculateWinPercentage(myCards, visibleCommunity, activeOppCount);
+
+      const winRateStr = (mePlayer && mePlayer.folded && !isShowdown) ? '0% (Fold)' : `${winRatePct}%`;
+      updateWinRateVisuals((mePlayer && mePlayer.folded && !isShowdown) ? 0 : winRatePct, winRateStr);
+
+      document.getElementById('localHoleCardsRow').innerHTML = myCards.map((c) => buildPlayingCardHTML(c, {
+        faceDown: false,
+        isWinner: isShowdown && gs.winnerInfo && mePlayer && gs.winnerInfo.winnerIds.includes(mePlayer.id) && winningCardsSet.has(c),
+        size: 'md'
+      })).join('');
+
+      const banner = document.getElementById('roundBanner');
+      if (isShowdown && gs.winnerInfo) {
+        banner.style.display = 'block';
+        document.getElementById('roundBannerTitle').textContent =
+          `🏆 Pemenang: ${gs.winnerInfo.winnerNames.join(' & ')} (+${formatPoints(gs.winnerInfo.potWon)} Poin)`;
+        document.getElementById('roundBannerDesc').textContent =
+          `Kombinasi: ${gs.winnerInfo.handLabel}. ${appState.online.role === 'host' ? 'Tekan "Ronde Baru" untuk memulai ronde berikutnya.' : 'Menunggu Host memulai ronde berikutnya.'}`;
+      } else {
+        banner.style.display = 'none';
+      }
+
+      const toCall = Math.max(0, (gs.highestBet || 0) - (mePlayer ? (mePlayer.currentBet || 0) : 0));
+      const canActOnline = isMyTurn;
+      document.getElementById('btnFold').disabled = !canActOnline;
+      document.getElementById('btnCheckCall').disabled = !canActOnline;
+      document.getElementById('btnRaise').disabled = !canActOnline || (mePlayer ? mePlayer.points <= toCall : true);
+      document.getElementById('btnCheckCall').textContent = toCall === 0 ? 'Check' : `Call (${toCall})`;
+
+      const activeTurnP = players[gs.currentTurn];
+      document.getElementById('turnStatusMessage').textContent = isShowdown
+        ? 'Ronde telah selesai.'
+        : isMyTurn
+          ? `Giliran Anda! Taruhan tertinggi saat ini: ${gs.highestBet || 0} poin.`
+          : `Menunggu giliran ${activeTurnP ? activeTurnP.name : 'pemain lain'}...`;
+
+      const coach = generateCoachTip(myCards, visibleCommunity, gs.stage || 'PRE-FLOP', toCall, gs.pot || 0, winRatePct);
+      document.getElementById('coachHandBadge').textContent = coach.badge;
+      document.getElementById('coachTipText').textContent = coach.text;
+
+      document.getElementById('roundLogList').innerHTML = [...(gs.logs || [])].reverse().map((entry) =>
+        `<div class="py-0.5 border-b border-emerald-900/60 last:border-none">• ${entry}</div>`
+      ).join('');
+    }
+
+    async function pollOnlineRoom(forceRender = false) {
+      if (!appState.online.roomPin || appState.online.isSyncing || appState.online.actionLock) return;
+      appState.online.isSyncing = true;
+      try {
+        const record = await jsonbinGet();
+        if (!record || String(record.roomPin) !== String(appState.online.roomPin)) return;
+
+        const serverVersion = Number(record.actionVersion) || 0;
+        const localVersion = Number(appState.online.lastSeenVersion) || 0;
+
+        if (serverVersion > localVersion || forceRender) {
+          appState.online.roomData = record;
+          appState.online.lastSeenVersion = serverVersion;
+          setSyncIndicator('synced', `Tersinkronisasi (v${serverVersion})`);
+
+          if (record.status === 'PLAYING' && record.gameState) {
+            appState.gameMode = 'online';
+            if (appState.currentView !== 'game') {
+              navigateTo('game');
+            }
+            renderOnlineGameUI(record);
+          } else if (appState.currentView === 'mabar') {
+            enterOnlineLobbyUI(record);
+          }
+        }
+      } catch (err) {
+        setSyncIndicator('error', 'Gangguan jaringan polling');
+      } finally {
+        appState.online.isSyncing = false;
+      }
+    }
+
+    function startOnlinePolling() {
+      stopOnlinePolling();
+      appState.online.pollingTimer = setInterval(() => {
+        pollOnlineRoom(false);
+      }, 2000);
+    }
+
+    function stopOnlinePolling() {
+      if (appState.online.pollingTimer) {
+        clearInterval(appState.online.pollingTimer);
+        appState.online.pollingTimer = null;
+      }
+    }
+
+    function leaveOnlineRoom() {
+      playSound('click');
+      stopOnlinePolling();
+      appState.online.role = null;
+      appState.online.roomPin = '';
+      appState.online.roomData = null;
+      appState.online.lastSeenVersion = -1;
+      appState.online.actionLock = false;
+      document.getElementById('onlineLobbyBox').style.display = 'none';
+      document.getElementById('onlineJoinCreateBox').style.display = 'grid';
+      setSyncIndicator('synced', 'Siap Membuat / Bergabung Room');
+      navigateTo('home');
+    }
+
+    const STAGES_DATA = [
+      { title: '1. Blinds', tag: 'Taruhan Awal', desc: 'Small Blind dan Big Blind dipasang otomatis sebelum kartu dibagikan agar pot langsung hidup.' },
+      { title: '2. Pre-Flop', tag: '2 Kartu Tangan', desc: 'Setiap pemain menerima 2 kartu tertutup (hole cards). Pilih Fold, Check/Call, atau Raise.' },
+      { title: '3. Flop', tag: '3 Kartu Meja', desc: '3 kartu komunitas pertama dibuka bersama di tengah meja. Evaluasi pasangan atau potensi draw Anda.' },
+      { title: '4. Turn', tag: 'Kartu Ke-4', desc: 'Kartu komunitas ke-4 dibuka. Tekanan taruhan biasanya meningkat pada tahap ini.' },
+      { title: '5. River', tag: 'Kartu Terakhir', desc: 'Kartu komunitas ke-5 dibuka. Aksi taruhan terakhir sebelum pembukaan kartu pemenang.' },
+      { title: 'Showdown', tag: 'Penentuan Pemenang', desc: 'Kombinasi 5 kartu terbaik dari 7 kartu (2 tangan + 5 meja) dibandingkan untuk menentukan pemenang pot.' }
+    ];
+
+    const HANDS_DATA = [
+      { rank: 1, name: 'Royal Flush', desc: '10, J, Q, K, A dengan jenis (suit) yang sama.', cards: ['AS', 'KS', 'QS', 'JS', 'TS'] },
+      { rank: 2, name: 'Straight Flush', desc: 'Lima kartu berurutan dengan jenis yang sama.', cards: ['9H', '8H', '7H', '6H', '5H'] },
+      { rank: 3, name: 'Four of a Kind', desc: 'Empat kartu dengan nilai angka yang sama.', cards: ['KD', 'KC', 'KH', 'KS', '9D'] },
+      { rank: 4, name: 'Full House', desc: 'Kombinasi Three of a Kind ditambah One Pair.', cards: ['QC', 'QH', 'QD', '8S', '8C'] },
+      { rank: 5, name: 'Flush', desc: 'Lima kartu dengan jenis yang sama tidak harus berurutan.', cards: ['AC', 'JC', '8C', '5C', '2C'] },
+      { rank: 6, name: 'Straight', desc: 'Lima kartu berurutan dari berbagai jenis.', cards: ['TH', '9D', '8S', '7C', '6H'] },
+      { rank: 7, name: 'Three of a Kind', desc: 'Tiga kartu dengan nilai angka yang sama.', cards: ['7S', '7H', '7D', 'AK', '4C'] },
+      { rank: 8, name: 'Two Pair', desc: 'Dua pasang kartu dengan nilai yang berbeda.', cards: ['JS', 'JH', '5D', '5C', 'AD'] },
+      { rank: 9, name: 'One Pair', desc: 'Satu pasang kartu dengan nilai yang sama.', cards: ['AH', 'AC', 'KD', '9S', '4H'] },
+      { rank: 10, name: 'High Card', desc: 'Bila tidak ada kombinasi di atas, kartu tertinggi menentukan.', cards: ['KD', 'QS', '8H', '5C', '2D'] }
+    ];
+
+    function renderComboListCardsHTML() {
+      return HANDS_DATA.map((h) => `
+        <div class="bg-emerald-950/90 border border-emerald-800 rounded-2xl p-3.5 space-y-2.5 shadow">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-sm sm:text-base font-extrabold text-white">#${h.rank} ${h.name}</h4>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300">Rank ${h.rank}/10</span>
+          </div>
+          <p class="text-xs text-emerald-200/80 leading-snug">${h.desc}</p>
+          <div class="flex items-center gap-1 flex-wrap pt-0.5">
+            ${h.cards.map((c) => buildPlayingCardHTML(c, { size: 'sm', animClass: '' })).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openComboModal() {
+      playSound('click');
+      const listEl = document.getElementById('comboModalList');
+      const overlay = document.getElementById('comboModalOverlay');
+      if (listEl) listEl.innerHTML = renderComboListCardsHTML();
+      if (overlay) overlay.style.display = 'flex';
+    }
+
+    function closeComboModal() {
+      playSound('click');
+      const overlay = document.getElementById('comboModalOverlay');
+      if (overlay) overlay.style.display = 'none';
+    }
+
+    function handleComboBackdropClick(event) {
+      if (event.target && event.target.id === 'comboModalOverlay') {
+        closeComboModal();
+      }
+    }
+
+    const QUIZ_DATA = [
+      {
+        title: 'Skenario 1: Pasangan Tinggi di Pre-Flop',
+        context: 'Belum ada kartu komunitas di meja. Anda memegang As-Sekop dan As-Hati. Lawan memasang Call 20 poin.',
+        hole: ['AS', 'AH'],
+        board: [],
+        options: [
+          { label: 'Fold', correct: false },
+          { label: 'Check / Call', correct: false },
+          { label: 'Raise', correct: true }
+        ],
+        explanation: 'Benar! Pocket Aces (AA) adalah tangan awal terkuat di Pre-Flop. Melakukan Raise membantu membangun pot dan mengurangi jumlah lawan.'
+      },
+      {
+        title: 'Skenario 2: Gratis Check Saat Kartu Lemah',
+        context: 'Di Flop muncul 2-Keriting, 7-Wajik, King-Sekop. Anda memegang 4-Hati dan 8-Keriting, dan belum ada taruhan tambahan (toCall = 0).',
+        hole: ['4H', '8C'],
+        board: ['2C', '7D', 'KS'],
+        options: [
+          { label: 'Fold', correct: false },
+          { label: 'Check', correct: true },
+          { label: 'Raise Besar', correct: false }
+        ],
+        explanation: 'Tepat! Karena biaya Check adalah 0 poin, Anda bisa melihat Turn secara gratis tanpa membuang poin maupun mengambil risiko besar.'
+      },
+      {
+        title: 'Skenario 3: Kombinasi Kuat di Meja',
+        context: 'Di meja terbuka 9-Sekop, 9-Hati, 5-Wajik. Anda memegang 9-Wajik dan 5-Sekop.',
+        hole: ['9D', '5S'],
+        board: ['9S', '9H', '5D'],
+        options: [
+          { label: 'Fold', correct: false },
+          { label: 'Check / Call', correct: false },
+          { label: 'Raise / Bet', correct: true }
+        ],
+        explanation: 'Luar biasa! Anda memiliki Full House (999-55), salah satu kombinasi terkuat. Bet/Raise membantu memaksimalkan poin dari lawan.'
+      },
+      {
+        title: 'Skenario 4: Taruhan Mahal dengan High Card',
+        context: 'Di River muncul As-Sekop, Raja-Wajik, 10-Hati, 6-Keriting, 2-Wajik. Anda hanya memegang 3-Hati dan 8-Sekop, dan lawan bertaruh besar.',
+        hole: ['3H', '8S'],
+        board: ['AS', 'KD', 'TH', '6C', '2D'],
+        options: [
+          { label: 'Fold', correct: true },
+          { label: 'Call Taruhan Besar', correct: false },
+          { label: 'All-In', correct: false }
+        ],
+        explanation: 'Pilihan cerdas! Hanya bermodal High Card 8 melawan taruhan besar di River memiliki peluang menang sangat kecil; Fold mengamankan poin Anda.'
+      }
+    ];
+
+    function switchLearnTab(tab) {
+      playSound('click');
+      appState.learnTab = tab;
+
+      const tabs = {
+        stages: { btn: 'learnTabStages', panel: 'learnPanelStages', display: 'grid' },
+        hands: { btn: 'learnTabHands', panel: 'learnPanelHands', display: 'grid' },
+        sim: { btn: 'learnTabSim', panel: 'learnPanelSim', display: 'block' },
+        quiz: { btn: 'learnTabQuiz', panel: 'learnPanelQuiz', display: 'block' }
+      };
+
+      Object.entries(tabs).forEach(([key, cfg]) => {
+        const active = key === tab;
+        const btn = document.getElementById(cfg.btn);
+        const panel = document.getElementById(cfg.panel);
+        if (btn) {
+          btn.className = active
+            ? 'py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-emerald-950 btn-tactile'
+            : 'py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/60 btn-tactile';
+        }
+        if (panel) {
+          panel.style.display = active ? cfg.display : 'none';
+        }
+      });
+
+      if (tab !== 'sim' && appState.sim.running) {
+        stopBotSimulation();
+      }
+      renderLearnContent();
+    }
+
+    function renderLearnContent() {
+      const stagesEl = document.getElementById('learnPanelStages');
+      if (stagesEl) {
+        stagesEl.innerHTML = STAGES_DATA.map((st) => `
+          <div class="bg-emerald-950/90 border border-emerald-800 rounded-2xl p-4 sm:p-5 space-y-2 shadow">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold text-white">${st.title}</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">${st.tag}</span>
+            </div>
+            <p class="text-xs sm:text-sm text-emerald-200/85 leading-relaxed">${st.desc}</p>
+          </div>
+        `).join('');
+      }
+
+      const handsEl = document.getElementById('learnPanelHands');
+      if (handsEl) {
+        handsEl.innerHTML = HANDS_DATA.map((h) => `
+          <div class="bg-emerald-950/90 border border-emerald-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-extrabold text-white">#${h.rank} ${h.name}</h3>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-900 text-emerald-300">Peringkat ${h.rank}/10</span>
+            </div>
+            <p class="text-xs sm:text-sm text-emerald-200/80">${h.desc}</p>
+            <div class="flex items-center gap-1.5 flex-wrap pt-1">
+              ${h.cards.map((c) => buildPlayingCardHTML(c, { size: 'sm', animClass: '' })).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (appState.learnTab === 'sim') {
+        if (!appState.sim.state) resetBotSimulation(false);
+        renderBotSimulationUI();
+      } else if (appState.learnTab === 'quiz') {
+        renderQuizQuestion();
+      }
+    }
+
+    function resetBotSimulation(autoStart = false) {
+      stopBotSimulation();
+      const deck = shuffleDeck(createDeck52());
+      const board = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+      const b1Cards = [deck.pop(), deck.pop()];
+      const b2Cards = [deck.pop(), deck.pop()];
+
+      appState.sim.state = {
+        step: 0,
+        pot: 60,
+        board,
+        bots: [
+          { name: 'Bot Analis', points: 970, holeCards: b1Cards, lastAction: 'Blind 30' },
+          { name: 'Bot Agresif', points: 970, holeCards: b2Cards, lastAction: 'Blind 30' }
+        ],
+        commentary: 'Ronde simulasi dimulai! Kedua bot menerima 2 kartu tertutup dan memasang blind (total pot 60 poin).'
+      };
+
+      renderBotSimulationUI();
+      if (autoStart) toggleBotSimulation();
+    }
+
+    function stopBotSimulation() {
+      appState.sim.running = false;
+      if (appState.sim.timerId) {
+        clearInterval(appState.sim.timerId);
+        appState.sim.timerId = null;
+      }
+      const btn = document.getElementById('btnToggleBotSim');
+      if (btn) btn.textContent = '▶ Mulai Simulasi';
+    }
+
+    function toggleBotSimulation() {
+      playSound('click');
+      if (appState.sim.running) {
+        stopBotSimulation();
+        return;
+      }
+      if (!appState.sim.state || appState.sim.state.step >= 4) {
+        resetBotSimulation(false);
+      }
+      appState.sim.running = true;
+      const btn = document.getElementById('btnToggleBotSim');
+      if (btn) btn.textContent = '⏸ Jeda Simulasi';
+
+      appState.sim.timerId = setInterval(() => {
+        if (!appState.sim.state || appState.sim.state.step >= 4) {
+          stopBotSimulation();
+          return;
+        }
+        stepBotSimulation(true);
+      }, 1600);
+    }
+
+    function stepBotSimulation(fromAuto = false) {
+      if (!fromAuto) playSound('card');
+      const s = appState.sim.state;
+      if (!s) return resetBotSimulation(false);
+
+      if (s.step >= 4) {
+        resetBotSimulation(false);
+        return;
+      }
+
+      s.step += 1;
+      const stageLabels = ['PRE-FLOP', 'FLOP', 'TURN', 'RIVER', 'SHOWDOWN'];
+      const stageName = stageLabels[s.step];
+
+      if (s.step <= 3) {
+        const visibleCount = s.step === 1 ? 3 : (s.step === 2 ? 4 : 5);
+        const visibleBoard = s.board.slice(0, visibleCount);
+        const ev1 = evaluateBestHand(s.bots[0].holeCards, visibleBoard);
+        const ev2 = evaluateBestHand(s.bots[1].holeCards, visibleBoard);
+        const wr1 = calculateWinPercentage(s.bots[0].holeCards, visibleBoard, 1, 60);
+        const wr2 = calculateWinPercentage(s.bots[1].holeCards, visibleBoard, 1, 60);
+
+        const bet1 = wr1 >= 55 ? 40 : 20;
+        const bet2 = wr2 >= 55 ? 40 : 20;
+        s.bots[0].points -= bet1;
+        s.bots[1].points -= bet2;
+        s.pot += bet1 + bet2;
+        s.bots[0].lastAction = `${wr1 >= 55 ? 'Raise' : 'Call'} ${bet1} (${ev1.name})`;
+        s.bots[1].lastAction = `${wr2 >= 55 ? 'Raise' : 'Call'} ${bet2} (${ev2.name})`;
+        s.commentary = `Tahap ${stageName}: Bot Analis memiliki ${ev1.name} (Win Rate ${wr1}%) dan Bot Agresif memiliki ${ev2.name} (Win Rate ${wr2}%). Pot kini ${s.pot} poin.`;
+        triggerCoinAnimation('pot');
+      } else {
+        const ev1 = evaluateBestHand(s.bots[0].holeCards, s.board);
+        const ev2 = evaluateBestHand(s.bots[1].holeCards, s.board);
+        const cmp = compareEvaluations(ev1, ev2);
+        if (cmp > 0) {
+          s.bots[0].points += s.pot;
+          s.commentary = `Showdown! Bot Analis menang dengan ${ev1.name} melawan ${ev2.name} milik Bot Agresif (+${s.pot} poin).`;
+        } else if (cmp < 0) {
+          s.bots[1].points += s.pot;
+          s.commentary = `Showdown! Bot Agresif menang dengan ${ev2.name} melawan ${ev1.name} milik Bot Analis (+${s.pot} poin).`;
+        } else {
+          const half = Math.floor(s.pot / 2);
+          s.bots[0].points += half;
+          s.bots[1].points += s.pot - half;
+          s.commentary = `Showdown Seri (Split Pot)! Kedua bot memiliki kekuatan setara (${ev1.name}) dan membagi pot ${s.pot} poin.`;
+        }
+        triggerCoinAnimation('win');
+      }
+
+      renderBotSimulationUI();
+    }
+
+    function renderBotSimulationUI() {
+      const s = appState.sim.state;
+      if (!s) return;
+      const stageLabels = ['PRE-FLOP', 'FLOP', 'TURN', 'RIVER', 'SHOWDOWN'];
+      document.getElementById('simStageBadge').textContent = stageLabels[s.step] || 'PRE-FLOP';
+      document.getElementById('simPotDisplay').textContent = formatPoints(s.pot);
+      document.getElementById('simCommentaryText').textContent = s.commentary;
+
+      const revealedBoard = s.step === 0 ? 0 : (s.step === 1 ? 3 : (s.step === 2 ? 4 : 5));
+      const revealHole = s.step === 4;
+
+      document.getElementById('simBotsGrid').innerHTML = s.bots.map((b) => `
+        <div class="bg-emerald-950/85 border border-emerald-800 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-sm text-white">${b.name}</div>
+            <div class="text-xs text-amber-300 font-bold">🪙 ${formatPoints(b.points)} Poin</div>
+            <div class="text-[11px] text-emerald-300/80 mt-0.5">${b.lastAction}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            ${b.holeCards.map((c) => buildPlayingCardHTML(c, { faceDown: !revealHole, size: 'sm' })).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      let boardHtml = '';
+      for (let i = 0; i < 5; i++) {
+        if (i < revealedBoard) {
+          boardHtml += buildPlayingCardHTML(s.board[i], { size: 'md', animClass: 'card-flip-anim' });
+        } else {
+          boardHtml += buildPlayingCardHTML('AS', { faceDown: true, size: 'md', animClass: '' });
+        }
+      }
+      document.getElementById('simCommunityRow').innerHTML = boardHtml;
+    }
+
+    function renderQuizQuestion() {
+      const q = QUIZ_DATA[appState.quiz.index % QUIZ_DATA.length];
+      appState.quiz.answered = false;
+
+      document.getElementById('quizProgressBadge').textContent = `Soal ${(appState.quiz.index % QUIZ_DATA.length) + 1} / ${QUIZ_DATA.length}`;
+      document.getElementById('quizScoreBadge').textContent = `Skor Kuis: ${appState.quiz.score}`;
+      document.getElementById('quizQuestionTitle').textContent = q.title;
+      document.getElementById('quizQuestionContext').textContent = q.context;
+
+      const boardPart = q.board.length
+        ? `<div class="flex items-center gap-1.5">${q.board.map((c) => buildPlayingCardHTML(c, { size: 'sm', animClass: '' })).join('')}</div>`
+        : '<span class="text-xs text-emerald-300/75 italic">Belum ada kartu komunitas</span>';
+
+      document.getElementById('quizCardsShowcase').innerHTML = `
+        <div>
+          <div class="text-[11px] font-bold text-amber-300 mb-1.5">Kartu Tangan Anda</div>
+          <div class="flex items-center gap-1.5">${q.hole.map((c) => buildPlayingCardHTML(c, { size: 'sm', animClass: '' })).join('')}</div>
+        </div>
+        <div class="border-l border-emerald-800 pl-4">
+          <div class="text-[11px] font-bold text-emerald-300 mb-1.5">Kartu Meja</div>
+          ${boardPart}
+        </div>
+      `;
+
+      document.getElementById('quizOptionsContainer').innerHTML = q.options.map((opt, idx) => `
+        <button type="button" onclick="answerQuizOption(${idx})" class="py-3 px-4 rounded-2xl text-xs sm:text-sm font-extrabold bg-emerald-900/80 hover:bg-emerald-800 text-white border border-emerald-700 btn-tactile">
+          ${opt.label}
+        </button>
+      `).join('');
+
+      document.getElementById('quizFeedbackBox').style.display = 'none';
+      document.getElementById('btnNextQuiz').style.display = 'none';
+    }
+
+    function answerQuizOption(optIdx) {
+      if (appState.quiz.answered) return;
+      appState.quiz.answered = true;
+      const q = QUIZ_DATA[appState.quiz.index % QUIZ_DATA.length];
+      const chosen = q.options[optIdx];
+      const fb = document.getElementById('quizFeedbackBox');
+
+      if (chosen && chosen.correct) {
+        appState.quiz.score += 25;
+        playSound('win');
+        fb.className = 'rounded-2xl p-4 border bg-emerald-900/60 border-emerald-400 text-emerald-100 text-xs sm:text-sm leading-relaxed';
+        fb.textContent = `✅ ${q.explanation}`;
+      } else {
+        playSound('click');
+        fb.className = 'rounded-2xl p-4 border bg-amber-950/60 border-amber-400/70 text-amber-100 text-xs sm:text-sm leading-relaxed';
+        fb.textContent = `💡 ${q.explanation}`;
+      }
+
+      document.getElementById('quizScoreBadge').textContent = `Skor Kuis: ${appState.quiz.score}`;
+      fb.style.display = 'block';
+      document.getElementById('btnNextQuiz').style.display = 'inline-block';
+    }
+
+    function nextQuizQuestion() {
+      playSound('click');
+      appState.quiz.index += 1;
+      renderQuizQuestion();
+    }
+
+    let threeCtx = {
+      scene: null,
+      camera: null,
+      renderer: null,
+      chips: [],
+      cards: [],
+      rotY: 0,
+      rotX: 0.55,
+      isDragging: false,
+      lastX: 0,
+      lastY: 0,
+      potValue: 0,
+      revealedCount: 0
+    };
+
+    function initThreeTableScene() {
+      const canvas = document.getElementById('poker3dCanvas');
+      if (!canvas || typeof THREE === 'undefined' || threeCtx.renderer) return;
+
+      try {
+        const scene = new THREE.Scene();
+        const width = Math.max(240, canvas.clientWidth || 480);
+        const height = Math.max(90, canvas.clientHeight || 110);
+
+        const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+        camera.position.set(0, 4.2, 5.2);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        renderer.setSize(width, height, false);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+        const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+        scene.add(ambient);
+        const dirLight = new THREE.DirectionalLight(0xfff3c4, 0.9);
+        dirLight.position.set(3, 6, 4);
+        scene.add(dirLight);
+
+        const tableGeo = new THREE.CylinderGeometry(3.4, 3.5, 0.18, 36);
+        tableGeo.scale(1.35, 1, 0.72);
+        const tableMat = new THREE.MeshStandardMaterial({ color: 0x0b5d3e, roughness: 0.7 });
+        const tableMesh = new THREE.Mesh(tableGeo, tableMat);
+        tableMesh.position.y = -0.25;
+        scene.add(tableMesh);
+
+        const cardGeo = new THREE.BoxGeometry(0.58, 0.03, 0.82);
+        const cardMatBack = new THREE.MeshStandardMaterial({ color: 0x14533d });
+        const cardMatFace = new THREE.MeshStandardMaterial({ color: 0xfefce8 });
+        for (let i = 0; i < 5; i++) {
+          const cardMesh = new THREE.Mesh(cardGeo, cardMatBack);
+          cardMesh.position.set((i - 2) * 0.72, -0.12, -0.15);
+          scene.add(cardMesh);
+          threeCtx.cards.push({ mesh: cardMesh, matBack: cardMatBack, matFace: cardMatFace });
+        }
+
+        const chipGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.08, 20);
+        const chipMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.25, roughness: 0.4 });
+        for (let c = 0; c < 6; c++) {
+          const chipMesh = new THREE.Mesh(chipGeo, chipMat);
+          chipMesh.position.set((c - 2.5) * 0.35, -0.1 + (c % 2) * 0.08, 0.75);
+          scene.add(chipMesh);
+          threeCtx.chips.push(chipMesh);
+        }
+
+        threeCtx.scene = scene;
+        threeCtx.camera = camera;
+        threeCtx.renderer = renderer;
+
+        const onDown = (clientX, clientY) => {
+          threeCtx.isDragging = true;
+          threeCtx.lastX = clientX;
+          threeCtx.lastY = clientY;
+        };
+        const onMove = (clientX, clientY) => {
+          if (!threeCtx.isDragging) return;
+          const dx = clientX - threeCtx.lastX;
+          const dy = clientY - threeCtx.lastY;
+          threeCtx.lastX = clientX;
+          threeCtx.lastY = clientY;
+          threeCtx.rotY += dx * 0.012;
+          threeCtx.rotX = Math.max(0.22, Math.min(1.15, threeCtx.rotX + dy * 0.008));
+        };
+        const onUp = () => {
+          threeCtx.isDragging = false;
+        };
+
+        canvas.addEventListener('mousedown', (e) => onDown(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', onUp);
+
+        canvas.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches[0]) onDown(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        canvas.addEventListener('touchmove', (e) => {
+          if (e.touches && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        canvas.addEventListener('touchend', onUp);
+
+        window.addEventListener('resize', resizeThreeCanvas);
+      } catch (e) {}
+    }
+
+    function resizeThreeCanvas() {
+      const canvas = document.getElementById('poker3dCanvas');
+      if (!canvas || !threeCtx.renderer || !threeCtx.camera) return;
+      const w = Math.max(240, canvas.clientWidth || 480);
+      const h = Math.max(90, canvas.clientHeight || 110);
+      threeCtx.camera.aspect = w / h;
+      threeCtx.camera.updateProjectionMatrix();
+      threeCtx.renderer.setSize(w, h, false);
+    }
+
+    function updateThreeSceneState(potVal = 0, revealedCount = 0) {
+      threeCtx.potValue = Number(potVal) || 0;
+      threeCtx.revealedCount = Number(revealedCount) || 0;
+      const activeChips = Math.min(6, Math.max(1, Math.ceil(threeCtx.potValue / 40)));
+      threeCtx.chips.forEach((chip, idx) => {
+        chip.visible = idx < activeChips;
+      });
+      threeCtx.cards.forEach((cardObj, idx) => {
+        const isOpen = idx < threeCtx.revealedCount;
+        cardObj.mesh.material = isOpen ? cardObj.matFace : cardObj.matBack;
+        cardObj.mesh.rotation.z = isOpen ? Math.PI : 0;
+      });
+    }
+
+    function animateThreeLoop() {
+      requestAnimationFrame(animateThreeLoop);
+      if (!threeCtx.renderer || !threeCtx.scene || !threeCtx.camera) return;
+
+      if (!threeCtx.isDragging) {
+        threeCtx.rotY += 0.004;
+      }
+      const radius = 6.2;
+      threeCtx.camera.position.x = Math.sin(threeCtx.rotY) * radius * Math.cos(threeCtx.rotX * 0.4);
+      threeCtx.camera.position.y = 2.2 + Math.sin(threeCtx.rotX) * 3.4;
+      threeCtx.camera.position.z = Math.cos(threeCtx.rotY) * radius * Math.cos(threeCtx.rotX * 0.4);
+      threeCtx.camera.lookAt(0, -0.1, 0.15);
+
+      threeCtx.chips.forEach((chip, idx) => {
+        if (chip.visible) {
+          chip.position.y = -0.08 + Math.sin(performance.now() * 0.004 + idx) * 0.03;
+        }
+      });
+
+      threeCtx.renderer.render(threeCtx.scene, threeCtx.camera);
+    }
+
+    function initApp() {
+      updateHeaderPoints();
+      updateBotDifficultyButtons();
+      renderLocalPlayerNameInputs();
+      syncAdvancedSettingsUI();
+      renderLearnContent();
+      initThreeTableScene();
+      animateThreeLoop();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
